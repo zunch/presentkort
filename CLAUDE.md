@@ -6,7 +6,7 @@
 
 ## Project Overview
 
-Presentkort is a prototype second-hand marketplace where private persons sell unwanted digital gift cards (valid at one handlare from the approved handlarlista) to other private persons. The handlare does not participate. Trust comes from the kvarhållen betalning: the buyer's payment is held via a payment provider's marketplace solution until the reklamationstid, counted from when the code is handed out to the buyer at the moment the payment is held, passes without a reklamation (or the buyer confirms early). A reklamation is decided manually: godkänd gives an återbetalning of the full price, avslagen gives an utbetalning to the seller. Sellers are identified with BankID. All external services (payment provider, BankID, email) are simulated behind anticorruption layers until the live theme. UI in Swedish, SEK only. No tech stack has been chosen yet, so record stack and architecture choices as decisions before building on them.
+Presentkort is a prototype second-hand marketplace where private persons sell unwanted digital gift cards (valid at one handlare from the approved handlarlista) to other private persons. The handlare does not participate. Trust comes from the kvarhållen betalning: the buyer's payment is held via a payment provider's marketplace solution until the reklamationstid, counted from when the code is handed out to the buyer at the moment the payment is held, passes without a reklamation (or the buyer confirms early). A reklamation is decided manually: godkänd gives an återbetalning of the full price, avslagen gives an utbetalning to the seller. Sellers are identified with BankID. All external services (payment provider, BankID, email) are simulated behind anticorruption layers until the live theme. UI in Swedish, SEK only. Stack: C#/.NET 10 with Blazor (static SSR by default), PostgreSQL via EF Core, hosted in Azure; see `docs/DECISIONS.md`. Record further stack and architecture choices as decisions before building on them.
 
 
 ---
@@ -22,6 +22,7 @@ Create a missing document and its entry here from `project-document-templates.md
 
 - **Agent Temp** – `.agent_temp/`: scratch workspace for reviews, research, and QA; never ship from it.
 - **Product** – `docs/PRODUCT.md`: vision, personas, principles, non-goals, Proportionality facts. Read before proposing a feature, a design, or new machinery, or triaging an issue or feature request: its stage and scale size what gets built.
+- **Decisions** – `docs/DECISIONS.md`: ADR index and Still Current notes. Read before proposing or changing a design or architecture choice; settled decisions are not relitigated without new evidence.
 - **Domain Map** – `docs/DOMAIN-MAP.md`. Read before placing a feature, boundary, or integration; update when a subdomain, bounded context, or relationship changes.
 - **Ubiquitous Language** – `docs/UBIQUITOUS_LANGUAGE.md`: canonical terms and the synonyms to avoid. Read before naming, renaming, or describing domain concepts; add a row when a term settles.
 

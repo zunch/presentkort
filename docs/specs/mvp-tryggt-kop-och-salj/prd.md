@@ -47,7 +47,7 @@
 
 ### Key Constraints, Assumptions & Dependencies
 - *Constraint:* Alla externa tjänster (BankID, betalleverantör, e-post) simuleras bakom skyddslager (ACL) fram till live-temat, och simulatorerna beter sig som riktiga tjänster: beskeden kommer i efterhand och kan komma flera gånger.
-- *Constraint:* Prototyp med en utvecklare och ännu ingen vald teknikstack; stackvalet registreras som beslut innan bygget.
+- *Constraint:* Prototyp med en utvecklare och ännu ingen vald teknikstack; stackvalet registreras som beslut innan bygget. → Avgjort i ADR-001–ADR-009 (`docs/DECISIONS.md`).
 - *Assumption:* Testarna använder påhittade personnummer, namn och e-postadresser, så MVP:n innehåller inga riktiga personuppgifter. Den som har adressen kan logga in som vilken testidentitet som helst, men plattformsägarrollen kräver ett eget lösenord.
 - *Dependency:* `docs/UBIQUITOUS_LANGUAGE.md` – kraven använder dess termer, och koden ska göra det också.
 
@@ -447,7 +447,7 @@ Hela kedjan ovan i testläge, med en simulator bakom varje extern tjänst – de
 - Betalningar går bara via betalleverantören; plattformen håller aldrig kundmedel (`docs/PRODUCT.md`, Non-Goals).
 - Bara handlare vars villkor tillåter vidareförsäljning får finnas på handlarlistan (`docs/PRODUCT.md`, Regulatory).
 - GDPR gäller för kontouppgifter, BankID-identitet och koder (`docs/PRODUCT.md`, Regulatory).
-- Prototyp, en utvecklare, modulär monolit med kontexterna i `docs/DOMAIN-MAP.md`; ingen teknikstack vald, och stackvalet registreras som beslut före bygget (`CLAUDE.md`).
+- Prototyp, en utvecklare, modulär monolit med kontexterna i `docs/DOMAIN-MAP.md`; ingen teknikstack vald, och stackvalet registreras som beslut före bygget (`CLAUDE.md`). → Avgjort i ADR-001–ADR-009 (`docs/DECISIONS.md`).
 - Ingen avgift i MVP:n; utbetalningen är hela priset (`docs/PRODUCT.md`, Business).
 - Bara webb; inga native-appar (`docs/PRODUCT.md`, Non-Goals).
 
@@ -483,7 +483,7 @@ Alla antaganden nedan är bekräftade av användaren:
 ## Open Questions
 
 - Vilken avgränsad kontext äger säljarens mottagarkonto och dess status, och hur får Annonser veta om en spärr så att säljarens aktiva annonser tas bort? `docs/DOMAIN-MAP.md` har bara en fråga om spärrstatus från Konton.
-- Ska påminnelsen före reklamationstidens slut levereras med säker leverans (transaktionell outbox) redan i MVP:n, eftersom den skyddar köparens pengar? `docs/DOMAIN-MAP.md` väntar annars med outbox till live-temat.
+- Ska påminnelsen före reklamationstidens slut levereras med säker leverans (transaktionell outbox) redan i MVP:n, eftersom den skyddar köparens pengar? `docs/DOMAIN-MAP.md` väntar annars med outbox till live-temat. → Avgjort i [ADR-008](../../adrs/ADR-008-no-outbox-in-mvp.md): ingen outbox; påminnelsen och dess flagga i samma transaktion.
 - Hur många dagar ska N vara, och hur lång ska påminnelsetiden vara, i skarpt läge? (`docs/PRODUCT.md`, Open Questions; avgörs före live-temat.)
 - Area to revisit: misslyckad utbetalning eller återbetalning hos en riktig betalleverantör – skärps när leverantören väljs inför live-temat.
 - Area to revisit: att avbryta en pågående betalning hos en riktig betalleverantör, som FR6 bygger på – skärps av vilka anrop och besked leverantören erbjuder.
