@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wireframe – Filtrera på handlare</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,sans-serif;background:#f5f5f5;color:#333}
+a{color:inherit}
+.appbar{height:56px;display:flex;align-items:center;gap:12px;padding:0 12px;background:#fff;border-bottom:2px solid #ddd;position:sticky;top:0;z-index:5}
+.appbar .back,.appbar .action{width:44px;height:44px;display:flex;align-items:center;justify-content:center;text-decoration:none;flex:none}
+.appbar .title{font-weight:600;flex:1;text-align:center}
+.topnav{display:flex;gap:16px;font-size:14px}
+.topnav a{text-decoration:none;color:#666}
+.topnav a.active{color:#000;font-weight:700;border-bottom:3px solid #666}
+.testbanner{background:#e0e0e0;border-bottom:2px dashed #999;padding:6px 12px;font-size:12px;text-align:center}
+.simbar{height:56px;display:flex;align-items:center;justify-content:center;background:#e0e0e0;border-bottom:2px dashed #999;font-weight:700}
+main{max-width:720px;margin:0 auto;padding:16px 16px 24px}
+.box{background:#fff;border:2px solid #ddd;border-radius:8px;padding:12px;margin-bottom:12px}
+.placeholder{background:#e0e0e0;border:2px dashed #999;border-radius:6px;display:flex;align-items:center;justify-content:center;color:#666;font-size:12px;min-height:40px;text-align:center;padding:4px}
+.btn{display:block;width:100%;background:#666;color:#fff;border:2px solid #666;border-radius:24px;padding:12px;text-align:center;font-weight:600;margin:8px 0;text-decoration:none;font-size:15px}
+.btn.secondary{background:#fff;color:#666}
+.btn[disabled]{opacity:.4}
+.row{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid #eee;text-decoration:none}
+.row .grow{flex:1;min-width:0}
+.avatar{width:40px;height:40px;border-radius:50%;background:#e0e0e0;border:2px dashed #999;display:flex;align-items:center;justify-content:center;font-size:12px;flex:none}
+.field{margin-bottom:12px}
+.field label{display:block;font-size:12px;color:#666;margin-bottom:4px}
+.field .input{background:#f5f5f5;border:2px solid #ddd;border-radius:6px;padding:10px;min-height:44px}
+.field .input.invalid{border-color:#666;border-style:dashed}
+.error{border-left:4px solid #666;background:#eee;padding:6px 8px;font-size:13px;margin-top:4px}
+.badge{display:inline-block;border:1px solid #999;border-radius:10px;padding:1px 8px;font-size:11px;background:#f5f5f5}
+.tabs{display:flex;background:#fff;border-bottom:2px solid #ddd}
+.tabs div{flex:1;text-align:center;padding:12px 4px;font-size:13px}
+.tabs .active{border-bottom:3px solid #666;font-weight:600}
+.note{font-size:12px;color:#666;font-style:italic}
+.muted{color:#666;font-size:13px}
+.bottomnav{display:none}
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;z-index:10;padding:16px}
+.sheet{background:#fff;width:100%;max-width:480px;border-radius:16px;padding:16px}
+@media (max-width: 768px){
+  .topnav{display:none}
+  main{padding-bottom:88px}
+  .bottomnav{display:flex;position:fixed;bottom:0;left:0;right:0;height:64px;background:#fff;border-top:2px solid #ddd;z-index:5}
+  .bottomnav a{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:11px;color:#666;text-decoration:none;min-width:0}
+  .bottomnav a::before{content:"";width:20px;height:20px;background:#e0e0e0;border:2px dashed #999;border-radius:4px}
+  .bottomnav a.active{color:#000;font-weight:700}
+  .overlay{align-items:flex-end;padding:0}
+  .sheet{max-width:none;border-radius:16px 16px 0 0}
+}
+/* page-specific */
+.sheet{max-height:90vh;overflow-y:auto}
+.sheet-head{display:flex;align-items:center;gap:12px;margin-bottom:8px}
+.sheet-head h2{flex:1;margin:0;font-size:17px}
+.sheet-head .close{width:44px;height:44px;display:flex;align-items:center;justify-content:center;text-decoration:none;font-size:20px;flex:none}
+.handle{width:40px;height:4px;border-radius:2px;background:#ccc;margin:0 auto 12px}
+.radio-row{min-height:48px;cursor:pointer}
+.radio{width:22px;height:22px;border-radius:50%;border:2px solid #999;flex:none;display:flex;align-items:center;justify-content:center}
+.radio-row.selected .radio{border-color:#666}
+.radio-row.selected .radio::after{content:"";width:10px;height:10px;border-radius:50%;background:#666}
+.radio-row.selected .name{font-weight:600}
+.name{overflow-wrap:anywhere}
+.count{flex:none;text-align:right}
+</style>
+</head>
+<body>
+<header class="appbar">
+  <span class="back"></span>
+  <span class="title">Annonser</span>
+  <nav class="topnav"><a href="annonslista.html" class="active">Annonser</a><a href="mina-kop.html">Mina köp</a><a href="mina-annonser.html">Sälj</a><a href="inkorg.html">Inkorg</a><a href="mer.html">Mer</a></nav>
+  <span class="action">⚲</span>
+</header>
+<div class="testbanner">Testläge – inga riktiga pengar. Mejl hamnar i Inkorg. Använd påhittade uppgifter.</div>
+<main>
+  <div class="box"><div class="placeholder">Annons – handlare, saldo, pris</div></div>
+  <div class="box"><div class="placeholder">Annons – handlare, saldo, pris</div></div>
+  <div class="box"><div class="placeholder">Annons – handlare, saldo, pris</div></div>
+</main>
+<nav class="bottomnav"><a href="annonslista.html" class="active">Annonser</a><a href="mina-kop.html">Mina köp</a><a href="mina-annonser.html">Sälj</a><a href="inkorg.html">Inkorg</a><a href="mer.html">Mer</a></nav>
+
+<div class="overlay">
+  <div class="sheet" role="dialog" aria-labelledby="sheet-title">
+    <div class="handle"></div>
+    <div class="sheet-head">
+      <h2 id="sheet-title">Filtrera på handlare</h2>
+      <a class="close" href="annonslista.html" aria-label="Stäng">✕</a>
+    </div>
+
+    <div role="radiogroup" aria-labelledby="sheet-title">
+      <div class="row radio-row selected" role="radio" aria-checked="true">
+        <span class="radio"></span>
+        <span class="grow name">Alla handlare</span>
+        <span class="muted count">17 aktiva annonser</span>
+      </div>
+      <div class="row radio-row" role="radio" aria-checked="false">
+        <span class="radio"></span>
+        <span class="grow name">Bio &amp; Bistro</span>
+        <span class="muted count">2 aktiva annonser</span>
+      </div>
+      <div class="row radio-row" role="radio" aria-checked="false">
+        <span class="radio"></span>
+        <span class="grow name">Filmstaden</span>
+        <span class="muted count">5 aktiva annonser</span>
+      </div>
+      <div class="row radio-row" role="radio" aria-checked="false">
+        <span class="radio"></span>
+        <span class="grow name">Hemmafix Järn</span>
+        <span class="muted count">1 aktiv annons</span>
+      </div>
+      <div class="row radio-row" role="radio" aria-checked="false">
+        <span class="radio"></span>
+        <span class="grow name">Stadens Bokhandel</span>
+        <span class="muted count">4 aktiva annonser</span>
+      </div>
+      <div class="row radio-row" role="radio" aria-checked="false">
+        <span class="radio"></span>
+        <span class="grow name">Åhléns</span>
+        <span class="muted count">5 aktiva annonser</span>
+      </div>
+    </div>
+    <p class="note">Bara handlare på handlarlistan visas, i bokstavsordning (svensk sortering, Å sist). Antalet räknar aktiva annonser per handlare. Ett val i taget; "Alla handlare" är förvalt.</p>
+
+    <a class="btn" href="annonslista.html">Visa annonser</a>
+    <p class="note">Visar annonslistan filtrerad på vald handlare. Stäng (✕) lämnar filtret oförändrat.</p>
+  </div>
+</div>
+</body>
+</html>

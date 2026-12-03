@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wireframe – Betalning</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,sans-serif;background:#f5f5f5;color:#333}
+a{color:inherit}
+.appbar{height:56px;display:flex;align-items:center;gap:12px;padding:0 12px;background:#fff;border-bottom:2px solid #ddd;position:sticky;top:0;z-index:5}
+.appbar .back,.appbar .action{width:44px;height:44px;display:flex;align-items:center;justify-content:center;text-decoration:none;flex:none}
+.appbar .title{font-weight:600;flex:1;text-align:center}
+.topnav{display:flex;gap:16px;font-size:14px}
+.topnav a{text-decoration:none;color:#666}
+.topnav a.active{color:#000;font-weight:700;border-bottom:3px solid #666}
+.testbanner{background:#e0e0e0;border-bottom:2px dashed #999;padding:6px 12px;font-size:12px;text-align:center}
+.simbar{height:56px;display:flex;align-items:center;justify-content:center;background:#e0e0e0;border-bottom:2px dashed #999;font-weight:700}
+main{max-width:720px;margin:0 auto;padding:16px 16px 24px}
+.box{background:#fff;border:2px solid #ddd;border-radius:8px;padding:12px;margin-bottom:12px}
+.placeholder{background:#e0e0e0;border:2px dashed #999;border-radius:6px;display:flex;align-items:center;justify-content:center;color:#666;font-size:12px;min-height:40px;text-align:center;padding:4px}
+.btn{display:block;width:100%;background:#666;color:#fff;border:2px solid #666;border-radius:24px;padding:12px;text-align:center;font-weight:600;margin:8px 0;text-decoration:none;font-size:15px}
+.btn.secondary{background:#fff;color:#666}
+.btn[disabled]{opacity:.4}
+.row{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid #eee;text-decoration:none}
+.row .grow{flex:1;min-width:0}
+.avatar{width:40px;height:40px;border-radius:50%;background:#e0e0e0;border:2px dashed #999;display:flex;align-items:center;justify-content:center;font-size:12px;flex:none}
+.field{margin-bottom:12px}
+.field label{display:block;font-size:12px;color:#666;margin-bottom:4px}
+.field .input{background:#f5f5f5;border:2px solid #ddd;border-radius:6px;padding:10px;min-height:44px}
+.field .input.invalid{border-color:#666;border-style:dashed}
+.error{border-left:4px solid #666;background:#eee;padding:6px 8px;font-size:13px;margin-top:4px}
+.badge{display:inline-block;border:1px solid #999;border-radius:10px;padding:1px 8px;font-size:11px;background:#f5f5f5}
+.tabs{display:flex;background:#fff;border-bottom:2px solid #ddd}
+.tabs div{flex:1;text-align:center;padding:12px 4px;font-size:13px}
+.tabs .active{border-bottom:3px solid #666;font-weight:600}
+.note{font-size:12px;color:#666;font-style:italic}
+.muted{color:#666;font-size:13px}
+.bottomnav{display:none}
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;z-index:10;padding:16px}
+.sheet{background:#fff;width:100%;max-width:480px;border-radius:16px;padding:16px}
+@media (max-width: 768px){
+  .topnav{display:none}
+  main{padding-bottom:88px}
+  .bottomnav{display:flex;position:fixed;bottom:0;left:0;right:0;height:64px;background:#fff;border-top:2px solid #ddd;z-index:5}
+  .bottomnav a{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:11px;color:#666;text-decoration:none;min-width:0}
+  .bottomnav a::before{content:"";width:20px;height:20px;background:#e0e0e0;border:2px dashed #999;border-radius:4px}
+  .bottomnav a.active{color:#000;font-weight:700}
+  .overlay{align-items:flex-end;padding:0}
+  .sheet{max-width:none;border-radius:16px 16px 0 0}
+}
+/* page-specific */
+.hero{text-align:center;padding:16px 0 8px}
+.hero .placeholder{width:72px;height:72px;border-radius:50%;margin:0 auto 12px}
+.hero h1{font-size:20px;margin:0 0 8px}
+.variants{display:grid;gap:8px;margin-bottom:12px}
+.variant{background:#fff;border:2px dashed #999;border-radius:8px;padding:10px 12px}
+.variant .badge{margin-bottom:6px}
+.variant p{margin:0;font-weight:600}
+.lead{margin:0}
+</style>
+</head>
+<body>
+<header class="appbar">
+  <a class="back" href="annonslista.html" aria-label="Tillbaka">←</a>
+  <span class="title">Betalning</span>
+  <nav class="topnav"><a class="active" href="annonslista.html">Annonser</a><a href="mina-kop.html">Mina köp</a><a href="mina-annonser.html">Sälj</a><a href="inkorg.html">Inkorg</a><a href="mer.html">Mer</a></nav>
+  <span class="action"></span>
+</header>
+<div class="testbanner">Testläge – inga riktiga pengar. Mejl hamnar i Inkorg. Använd påhittade uppgifter.</div>
+<main>
+  <section class="hero">
+    <div class="placeholder">Ikon</div>
+    <h1>Betalningen genomfördes inte</h1>
+  </section>
+
+  <p class="note">Bara en av de tre orsakerna nedan visas, beroende på vad betalleverantören rapporterade (FR6).</p>
+  <div class="variants">
+    <div class="variant">
+      <span class="badge">Variant A – misslyckad</span>
+      <p>Betalningen misslyckades</p>
+    </div>
+    <div class="variant">
+      <span class="badge">Variant B – avbruten</span>
+      <p>Du avbröt betalningen</p>
+    </div>
+    <div class="variant">
+      <span class="badge">Variant C – reservationstiden löpte ut</span>
+      <p>Betalningen tog för lång tid och avbröts efter 15 minuter</p>
+    </div>
+  </div>
+
+  <div class="box">
+    <p class="lead">Inga pengar har dragits. Annonsen går att köpa igen om ingen annan har hunnit före.</p>
+  </div>
+  <p class="note">Reservationen av annonsen släpps när den här sidan visas; annonsen syns i annonslistan igen.</p>
+
+  <a class="btn" href="annons.html">Tillbaka till annonsen</a>
+  <a class="btn secondary" href="annonslista.html">Till annonserna</a>
+  <p class="note">"Tillbaka till annonsen" leder till annons-inte-kopbar om någon annan har köpt annonsen under tiden.</p>
+</main>
+<nav class="bottomnav"><a class="active" href="annonslista.html">Annonser</a><a href="mina-kop.html">Mina köp</a><a href="mina-annonser.html">Sälj</a><a href="inkorg.html">Inkorg</a><a href="mer.html">Mer</a></nav>
+</body>
+</html>

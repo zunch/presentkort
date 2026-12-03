@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wireframe – Reklamationer</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,sans-serif;background:#f5f5f5;color:#333}
+a{color:inherit}
+.appbar{height:56px;display:flex;align-items:center;gap:12px;padding:0 12px;background:#fff;border-bottom:2px solid #ddd;position:sticky;top:0;z-index:5}
+.appbar .back,.appbar .action{width:44px;height:44px;display:flex;align-items:center;justify-content:center;text-decoration:none;flex:none}
+.appbar .title{font-weight:600;flex:1;text-align:center}
+.topnav{display:flex;gap:16px;font-size:14px}
+.topnav a{text-decoration:none;color:#666}
+.topnav a.active{color:#000;font-weight:700;border-bottom:3px solid #666}
+.testbanner{background:#e0e0e0;border-bottom:2px dashed #999;padding:6px 12px;font-size:12px;text-align:center}
+.simbar{height:56px;display:flex;align-items:center;justify-content:center;background:#e0e0e0;border-bottom:2px dashed #999;font-weight:700}
+main{max-width:720px;margin:0 auto;padding:16px 16px 24px}
+.box{background:#fff;border:2px solid #ddd;border-radius:8px;padding:12px;margin-bottom:12px}
+.placeholder{background:#e0e0e0;border:2px dashed #999;border-radius:6px;display:flex;align-items:center;justify-content:center;color:#666;font-size:12px;min-height:40px;text-align:center;padding:4px}
+.btn{display:block;width:100%;background:#666;color:#fff;border:2px solid #666;border-radius:24px;padding:12px;text-align:center;font-weight:600;margin:8px 0;text-decoration:none;font-size:15px}
+.btn.secondary{background:#fff;color:#666}
+.btn[disabled]{opacity:.4}
+.row{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid #eee;text-decoration:none}
+.row .grow{flex:1;min-width:0}
+.avatar{width:40px;height:40px;border-radius:50%;background:#e0e0e0;border:2px dashed #999;display:flex;align-items:center;justify-content:center;font-size:12px;flex:none}
+.field{margin-bottom:12px}
+.field label{display:block;font-size:12px;color:#666;margin-bottom:4px}
+.field .input{background:#f5f5f5;border:2px solid #ddd;border-radius:6px;padding:10px;min-height:44px}
+.field .input.invalid{border-color:#666;border-style:dashed}
+.error{border-left:4px solid #666;background:#eee;padding:6px 8px;font-size:13px;margin-top:4px}
+.badge{display:inline-block;border:1px solid #999;border-radius:10px;padding:1px 8px;font-size:11px;background:#f5f5f5}
+.tabs{display:flex;background:#fff;border-bottom:2px solid #ddd}
+.tabs div{flex:1;text-align:center;padding:12px 4px;font-size:13px}
+.tabs .active{border-bottom:3px solid #666;font-weight:600}
+.note{font-size:12px;color:#666;font-style:italic}
+.muted{color:#666;font-size:13px}
+.bottomnav{display:none}
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;z-index:10;padding:16px}
+.sheet{background:#fff;width:100%;max-width:480px;border-radius:16px;padding:16px}
+@media (max-width: 768px){
+  .topnav{display:none}
+  main{padding-bottom:88px}
+  .bottomnav{display:flex;position:fixed;bottom:0;left:0;right:0;height:64px;background:#fff;border-top:2px solid #ddd;z-index:5}
+  .bottomnav a{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:11px;color:#666;text-decoration:none;min-width:0}
+  .bottomnav a::before{content:"";width:20px;height:20px;background:#e0e0e0;border:2px dashed #999;border-radius:4px}
+  .bottomnav a.active{color:#000;font-weight:700}
+  .overlay{align-items:flex-end;padding:0}
+  .sheet{max-width:none;border-radius:16px 16px 0 0}
+}
+/* page-specific */
+.variant{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:#666;margin:24px 0 8px;border-top:2px dashed #999;padding-top:12px}
+.variant:first-child{margin-top:0;border-top:0;padding-top:0}
+h2{font-size:16px;margin:0 0 8px}
+.row{min-height:64px}
+.row .title{font-weight:600}
+.row .snippet{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13px}
+.chev{flex:none;width:24px;text-align:center;color:#666}
+.list .row:last-child{border-bottom:0}
+.rtable{display:none;width:100%;border-collapse:collapse;font-size:14px;table-layout:fixed}
+.rtable th{text-align:left;font-size:12px;color:#666;padding:8px;border-bottom:2px solid #ddd}
+.rtable td{padding:0;border-bottom:1px solid #eee}
+.rtable td a{display:block;padding:12px 8px;min-height:44px;text-decoration:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rtable col.c1{width:150px}.rtable col.c2{width:150px}.rtable col.c3{width:80px}
+.empty{text-align:center;padding:32px 12px}
+.empty .placeholder{width:64px;height:64px;margin:0 auto 12px}
+@media (min-width: 769px){
+  .list{display:none}
+  .rtable{display:table}
+}
+</style>
+</head>
+<body>
+<header class="appbar">
+  <a class="back" href="plattformsagare.html" aria-label="Tillbaka">←</a>
+  <span class="title">Reklamationer</span>
+  <nav class="topnav"><a href="annonslista.html">Annonser</a><a href="mina-kop.html">Mina köp</a><a href="mina-annonser.html">Sälj</a><a href="inkorg.html">Inkorg</a><a href="mer.html" class="active">Mer</a></nav>
+  <span class="action"></span>
+</header>
+<div class="testbanner">Testläge – inga riktiga pengar. Mejl hamnar i Inkorg. Använd påhittade uppgifter.</div>
+<main>
+
+  <div class="variant">Variant A – med öppna reklamationer</div>
+  <section class="box">
+    <h2>Öppna reklamationer (3), äldsta först</h2>
+    <p class="note">Visar bara öppna reklamationer (inget beslut än), sorterade på reklamationsdatum med äldst överst. Avgjorda reklamationer försvinner från listan.</p>
+
+    <!-- Mobil: rader -->
+    <div class="list">
+      <a class="row" href="reklamation.html">
+        <div class="grow">
+          <div class="title">Stadens Bokhandel · 420 kr</div>
+          <div class="muted">Reklamerad 2026-12-05 09:12</div>
+          <div class="snippet">Koden fungerade inte i kassan, saldot visades som 0 kr när jag försökte handla …</div>
+        </div>
+        <span class="chev">›</span>
+      </a>
+      <a class="row" href="reklamation.html">
+        <div class="grow">
+          <div class="title">Åhléns · 850 kr</div>
+          <div class="muted">Reklamerad 2026-12-06 14:30</div>
+          <div class="snippet">Giltighetsdatum hade redan passerat enligt butiken, trots att annonsen sa 2027-03-31 …</div>
+        </div>
+        <span class="chev">›</span>
+      </a>
+      <a class="row" href="reklamation.html">
+        <div class="grow">
+          <div class="title">Filmstaden · 300 kr</div>
+          <div class="muted">Reklamerad 2026-12-08 18:45</div>
+          <div class="snippet">Koden var redan använd när jag skulle boka biljetter …</div>
+        </div>
+        <span class="chev">›</span>
+      </a>
+    </div>
+
+    <!-- Desktop: tabell -->
+    <table class="rtable">
+      <colgroup><col class="c1"><col class="c2"><col class="c3"><col></colgroup>
+      <thead><tr><th>Reklamerad</th><th>Handlare</th><th>Pris</th><th>Fritext</th></tr></thead>
+      <tbody>
+        <tr><td><a href="reklamation.html">2026-12-05 09:12</a></td><td><a href="reklamation.html">Stadens Bokhandel</a></td><td><a href="reklamation.html">420 kr</a></td><td><a href="reklamation.html">Koden fungerade inte i kassan, saldot visades som 0 kr …</a></td></tr>
+        <tr><td><a href="reklamation.html">2026-12-06 14:30</a></td><td><a href="reklamation.html">Åhléns</a></td><td><a href="reklamation.html">850 kr</a></td><td><a href="reklamation.html">Giltighetsdatum hade redan passerat enligt butiken …</a></td></tr>
+        <tr><td><a href="reklamation.html">2026-12-08 18:45</a></td><td><a href="reklamation.html">Filmstaden</a></td><td><a href="reklamation.html">300 kr</a></td><td><a href="reklamation.html">Koden var redan använd när jag skulle boka biljetter …</a></td></tr>
+      </tbody>
+    </table>
+    <p class="note">Mobil: rader med chevron. Desktop (över 768 px): tabell med kolumnerna Reklamerad, Handlare, Pris, Fritext; hela raden är klickbar. Fritexten visar bara första raden, avkortad med "…". Tryck på en rad öppnar reklamationen.</p>
+  </section>
+
+  <div class="variant">Variant B – inga öppna reklamationer</div>
+  <section class="box empty">
+    <div class="placeholder">Ikon</div>
+    <h2>Inga öppna reklamationer</h2>
+    <p class="muted">När en köpare reklamerar en affär under reklamationstiden visas den här.</p>
+  </section>
+  <p class="note">Visas i stället för listan när det inte finns någon öppen reklamation.</p>
+
+</main>
+<nav class="bottomnav"><a href="annonslista.html">Annonser</a><a href="mina-kop.html">Mina köp</a><a href="mina-annonser.html">Sälj</a><a href="inkorg.html">Inkorg</a><a href="mer.html" class="active">Mer</a></nav>
+</body>
+</html>

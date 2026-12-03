@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wireframe – Reklamation</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,sans-serif;background:#f5f5f5;color:#333}
+a{color:inherit}
+.appbar{height:56px;display:flex;align-items:center;gap:12px;padding:0 12px;background:#fff;border-bottom:2px solid #ddd;position:sticky;top:0;z-index:5}
+.appbar .back,.appbar .action{width:44px;height:44px;display:flex;align-items:center;justify-content:center;text-decoration:none;flex:none}
+.appbar .title{font-weight:600;flex:1;text-align:center}
+.topnav{display:flex;gap:16px;font-size:14px}
+.topnav a{text-decoration:none;color:#666}
+.topnav a.active{color:#000;font-weight:700;border-bottom:3px solid #666}
+.testbanner{background:#e0e0e0;border-bottom:2px dashed #999;padding:6px 12px;font-size:12px;text-align:center}
+.simbar{height:56px;display:flex;align-items:center;justify-content:center;background:#e0e0e0;border-bottom:2px dashed #999;font-weight:700}
+main{max-width:720px;margin:0 auto;padding:16px 16px 24px}
+.box{background:#fff;border:2px solid #ddd;border-radius:8px;padding:12px;margin-bottom:12px}
+.placeholder{background:#e0e0e0;border:2px dashed #999;border-radius:6px;display:flex;align-items:center;justify-content:center;color:#666;font-size:12px;min-height:40px;text-align:center;padding:4px}
+.btn{display:block;width:100%;background:#666;color:#fff;border:2px solid #666;border-radius:24px;padding:12px;text-align:center;font-weight:600;margin:8px 0;text-decoration:none;font-size:15px}
+.btn.secondary{background:#fff;color:#666}
+.btn[disabled]{opacity:.4}
+.row{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid #eee;text-decoration:none}
+.row .grow{flex:1;min-width:0}
+.avatar{width:40px;height:40px;border-radius:50%;background:#e0e0e0;border:2px dashed #999;display:flex;align-items:center;justify-content:center;font-size:12px;flex:none}
+.field{margin-bottom:12px}
+.field label{display:block;font-size:12px;color:#666;margin-bottom:4px}
+.field .input{background:#f5f5f5;border:2px solid #ddd;border-radius:6px;padding:10px;min-height:44px}
+.field .input.invalid{border-color:#666;border-style:dashed}
+.error{border-left:4px solid #666;background:#eee;padding:6px 8px;font-size:13px;margin-top:4px}
+.badge{display:inline-block;border:1px solid #999;border-radius:10px;padding:1px 8px;font-size:11px;background:#f5f5f5}
+.tabs{display:flex;background:#fff;border-bottom:2px solid #ddd}
+.tabs div{flex:1;text-align:center;padding:12px 4px;font-size:13px}
+.tabs .active{border-bottom:3px solid #666;font-weight:600}
+.note{font-size:12px;color:#666;font-style:italic}
+.muted{color:#666;font-size:13px}
+.bottomnav{display:none}
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;z-index:10;padding:16px}
+.sheet{background:#fff;width:100%;max-width:480px;border-radius:16px;padding:16px}
+@media (max-width: 768px){
+  .topnav{display:none}
+  main{padding-bottom:88px}
+  .bottomnav{display:flex;position:fixed;bottom:0;left:0;right:0;height:64px;background:#fff;border-top:2px solid #ddd;z-index:5}
+  .bottomnav a{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:11px;color:#666;text-decoration:none;min-width:0}
+  .bottomnav a::before{content:"";width:20px;height:20px;background:#e0e0e0;border:2px dashed #999;border-radius:4px}
+  .bottomnav a.active{color:#000;font-weight:700}
+  .overlay{align-items:flex-end;padding:0}
+  .sheet{max-width:none;border-radius:16px 16px 0 0}
+}
+h2{font-size:15px;margin:0 0 8px}
+dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:6px 12px;font-size:14px}
+dt{color:#666}
+dd{margin:0;min-width:0;overflow-wrap:anywhere}
+.code{font-family:ui-monospace,monospace;letter-spacing:1px}
+blockquote{margin:0;border-left:4px solid #ddd;background:#f5f5f5;padding:8px 10px;font-size:14px;white-space:pre-line}
+.party{padding:8px 0;border-bottom:1px solid #eee;font-size:14px;overflow-wrap:anywhere}
+.party:last-of-type{border-bottom:none}
+.party .role{display:block;font-size:12px;color:#666;margin-bottom:2px}
+.separate{background:#fafafa;border:2px dashed #999;border-radius:8px;padding:12px;margin-top:24px}
+.separate h2{font-size:13px;text-transform:uppercase;letter-spacing:1px;color:#666}
+</style>
+</head>
+<body>
+<header class="appbar">
+  <a class="back" href="reklamationer.html" aria-label="Tillbaka">←</a>
+  <span class="title">Reklamation</span>
+  <nav class="topnav"><a href="annonslista.html">Annonser</a><a href="mina-kop.html">Mina köp</a><a href="mina-annonser.html">Sälj</a><a href="inkorg.html">Inkorg</a><a href="mer.html" class="active">Mer</a></nav>
+  <span class="action"></span>
+</header>
+<div class="testbanner">Testläge – inga riktiga pengar. Mejl hamnar i Inkorg. Använd påhittade uppgifter.</div>
+<main>
+  <p class="muted"><span class="badge">Öppen reklamation</span></p>
+
+  <section class="box">
+    <h2>Affären</h2>
+    <dl>
+      <dt>Handlare</dt><dd>Stadens Bokhandel</dd>
+      <dt>Saldo</dt><dd>500 kr</dd>
+      <dt>Pris</dt><dd>420 kr</dd>
+      <dt>Giltighetsdatum</dt><dd>2027-06-30</dd>
+      <dt>Kod</dt><dd class="code">QW7R-2K9M-XP4T</dd>
+    </dl>
+    <p class="muted">Koden utlämnad 2026-12-03 14:30<br>Reklamerad 2026-12-05 09:12</p>
+  </section>
+
+  <section class="box">
+    <h2>Köparens fritext</h2>
+    <blockquote>”Koden fungerade inte i kassan.
+Butiken sa att presentkortet redan var förbrukat.
+Saldot var 0 kr när jag kontrollerade det.”</blockquote>
+  </section>
+
+  <section class="box">
+    <h2>Parterna</h2>
+    <div class="party"><span class="role">Säljare</span>Sara Säljare · 19900101-1234 · sara@exempel.se</div>
+    <div class="party"><span class="role">Köpare</span>Karl Köpare · 19851212-5678 · karl@exempel.se</div>
+    <p class="note">Personnummer visas bara för plattformsägaren.</p>
+  </section>
+
+  <section class="box">
+    <h2>Beslut</h2>
+    <a class="btn" href="reklamationsbeslut-dialog.html">Godkänn – återbetala hela priset</a>
+    <a class="btn secondary" href="reklamationsbeslut-dialog.html">Avslå – betala ut till säljaren</a>
+    <p class="note">Säljaren har inget svarssteg; plattformsägaren beslutar utifrån köparens fritext och affärens uppgifter. Båda knapparna öppnar en bekräftelsedialog.</p>
+  </section>
+
+  <section class="separate">
+    <h2>Separat åtgärd</h2>
+    <a class="btn secondary" href="sparra-dialog.html">Spärra säljaren</a>
+    <p class="note">Spärr är skild från reklamationsbeslutet.</p>
+  </section>
+</main>
+<nav class="bottomnav"><a href="annonslista.html">Annonser</a><a href="mina-kop.html">Mina köp</a><a href="mina-annonser.html">Sälj</a><a href="inkorg.html">Inkorg</a><a href="mer.html" class="active">Mer</a></nav>
+</body>
+</html>

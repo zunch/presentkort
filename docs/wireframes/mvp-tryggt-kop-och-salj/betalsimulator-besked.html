@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wireframe – Besked till plattformen</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,sans-serif;background:#f5f5f5;color:#333}
+a{color:inherit}
+.appbar{height:56px;display:flex;align-items:center;gap:12px;padding:0 12px;background:#fff;border-bottom:2px solid #ddd;position:sticky;top:0;z-index:5}
+.appbar .back,.appbar .action{width:44px;height:44px;display:flex;align-items:center;justify-content:center;text-decoration:none;flex:none}
+.appbar .title{font-weight:600;flex:1;text-align:center}
+.topnav{display:flex;gap:16px;font-size:14px}
+.topnav a{text-decoration:none;color:#666}
+.topnav a.active{color:#000;font-weight:700;border-bottom:3px solid #666}
+.testbanner{background:#e0e0e0;border-bottom:2px dashed #999;padding:6px 12px;font-size:12px;text-align:center}
+.simbar{height:56px;display:flex;align-items:center;justify-content:center;background:#e0e0e0;border-bottom:2px dashed #999;font-weight:700}
+main{max-width:720px;margin:0 auto;padding:16px 16px 24px}
+.box{background:#fff;border:2px solid #ddd;border-radius:8px;padding:12px;margin-bottom:12px}
+.placeholder{background:#e0e0e0;border:2px dashed #999;border-radius:6px;display:flex;align-items:center;justify-content:center;color:#666;font-size:12px;min-height:40px;text-align:center;padding:4px}
+.btn{display:block;width:100%;background:#666;color:#fff;border:2px solid #666;border-radius:24px;padding:12px;text-align:center;font-weight:600;margin:8px 0;text-decoration:none;font-size:15px}
+.btn.secondary{background:#fff;color:#666}
+.btn[disabled]{opacity:.4}
+.row{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid #eee;text-decoration:none}
+.row .grow{flex:1;min-width:0}
+.avatar{width:40px;height:40px;border-radius:50%;background:#e0e0e0;border:2px dashed #999;display:flex;align-items:center;justify-content:center;font-size:12px;flex:none}
+.field{margin-bottom:12px}
+.field label{display:block;font-size:12px;color:#666;margin-bottom:4px}
+.field .input{background:#f5f5f5;border:2px solid #ddd;border-radius:6px;padding:10px;min-height:44px}
+.field .input.invalid{border-color:#666;border-style:dashed}
+.error{border-left:4px solid #666;background:#eee;padding:6px 8px;font-size:13px;margin-top:4px}
+.badge{display:inline-block;border:1px solid #999;border-radius:10px;padding:1px 8px;font-size:11px;background:#f5f5f5}
+.tabs{display:flex;background:#fff;border-bottom:2px solid #ddd}
+.tabs div{flex:1;text-align:center;padding:12px 4px;font-size:13px}
+.tabs .active{border-bottom:3px solid #666;font-weight:600}
+.note{font-size:12px;color:#666;font-style:italic}
+.muted{color:#666;font-size:13px}
+.bottomnav{display:none}
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;z-index:10;padding:16px}
+.sheet{background:#fff;width:100%;max-width:480px;border-radius:16px;padding:16px}
+@media (max-width: 768px){
+  .topnav{display:none}
+  main{padding-bottom:88px}
+  .bottomnav{display:flex;position:fixed;bottom:0;left:0;right:0;height:64px;background:#fff;border-top:2px solid #ddd;z-index:5}
+  .bottomnav a{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:11px;color:#666;text-decoration:none;min-width:0}
+  .bottomnav a::before{content:"";width:20px;height:20px;background:#e0e0e0;border:2px dashed #999;border-radius:4px}
+  .bottomnav a.active{color:#000;font-weight:700}
+  .overlay{align-items:flex-end;padding:0}
+  .sheet{max-width:none;border-radius:16px 16px 0 0}
+}
+/* page-specific */
+.backlink{display:inline-flex;align-items:center;min-height:44px;font-size:14px;color:#666;text-decoration:none}
+h1{font-size:20px;margin:4px 0 12px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.chip{display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border:2px solid #ddd;border-radius:22px;background:#fff;font-size:13px;text-decoration:none;color:#666}
+.chip.active{border-color:#666;background:#666;color:#fff;font-weight:600}
+.besked{width:100%;border-collapse:collapse;font-size:13px}
+.besked th{text-align:left;font-size:12px;color:#666;font-weight:600;padding:8px 6px;border-bottom:2px solid #ddd}
+.besked td{padding:8px 6px;border-bottom:1px solid #eee;vertical-align:middle}
+.besked .btn{margin:0;padding:8px 10px;font-size:13px;min-height:44px;white-space:nowrap}
+.besked .typ{font-weight:600}
+@media (max-width: 768px){
+  main{padding-bottom:24px}
+  .besked thead{display:none}
+  .besked,.besked tbody,.besked tr,.besked td{display:block;width:100%}
+  .besked tr{padding:10px 0;border-bottom:1px solid #ddd}
+  .besked td{display:flex;justify-content:space-between;gap:12px;padding:3px 0;border:0}
+  .besked td::before{content:attr(data-label);color:#666;font-size:12px}
+  .besked td.typ::before,.besked td.act::before{content:none}
+  .besked td.act{display:block;padding-top:6px}
+}
+</style>
+</head>
+<body>
+<div class="simbar">Simulator: Betalleverantör</div>
+<div class="testbanner">Testläge – inga riktiga pengar. Mejl hamnar i Inkorg. Använd påhittade uppgifter.</div>
+<main>
+  <a class="backlink" href="mer.html">← Tillbaka till appen</a>
+  <h1>Besked till plattformen</h1>
+  <p class="muted">Alla besked som simulatorn har skickat till plattformen, senaste först.</p>
+
+  <div class="chips">
+    <a class="chip active" href="betalsimulator-besked.html">Alla</a>
+    <a class="chip" href="betalsimulator-besked.html">Betalning</a>
+    <a class="chip" href="betalsimulator-besked.html">Mottagarkonto</a>
+    <a class="chip" href="betalsimulator-besked.html">Utbetalning</a>
+    <a class="chip" href="betalsimulator-besked.html">Återbetalning</a>
+  </div>
+  <p class="note">Filtret visar bara besked av vald typ; "Betalning" omfattar kvarhållen, misslyckad, avbruten och avbrott bekräftat.</p>
+
+  <div class="box">
+    <table class="besked">
+      <thead>
+        <tr><th>Typ</th><th>Referens</th><th>Skapat</th><th>Skickat</th><th>Status</th><th></th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td class="typ" data-label="Typ">Betalning kvarhållen</td>
+          <td data-label="Referens">res-0042</td>
+          <td data-label="Skapat">2026-12-03 14:30</td>
+          <td data-label="Skickat">2 gånger</td>
+          <td data-label="Status"><span class="badge">Levererat</span></td>
+          <td class="act"><a class="btn secondary" href="betalsimulator-besked.html">Skicka igen</a></td>
+        </tr>
+        <tr>
+          <td class="typ" data-label="Typ">Mottagarkonto öppnat</td>
+          <td data-label="Referens">mk-0009</td>
+          <td data-label="Skapat">2026-12-03 14:12</td>
+          <td data-label="Skickat">1 gång</td>
+          <td data-label="Status"><span class="badge">Levererat</span></td>
+          <td class="act"><a class="btn secondary" href="betalsimulator-besked.html">Skicka igen</a></td>
+        </tr>
+        <tr>
+          <td class="typ" data-label="Typ">Utbetalning genomförd</td>
+          <td data-label="Referens">aff-0017</td>
+          <td data-label="Skapat">2026-12-03 13:55</td>
+          <td data-label="Skickat">1 gång</td>
+          <td data-label="Status"><span class="badge">Köat</span></td>
+          <td class="act"><a class="btn secondary" href="betalsimulator-besked.html">Skicka igen</a></td>
+        </tr>
+        <tr>
+          <td class="typ" data-label="Typ">Återbetalning genomförd</td>
+          <td data-label="Referens">aff-0015</td>
+          <td data-label="Skapat">2026-12-03 11:20</td>
+          <td data-label="Skickat">3 gånger</td>
+          <td data-label="Status"><span class="badge">Levererat</span></td>
+          <td class="act"><a class="btn secondary" href="betalsimulator-besked.html">Skicka igen</a></td>
+        </tr>
+        <tr>
+          <td class="typ" data-label="Typ">Betalning misslyckad</td>
+          <td data-label="Referens">res-0041</td>
+          <td data-label="Skapat">2026-12-03 10:48</td>
+          <td data-label="Skickat">1 gång</td>
+          <td data-label="Status"><span class="badge">Levererat</span></td>
+          <td class="act"><a class="btn secondary" href="betalsimulator-besked.html">Skicka igen</a></td>
+        </tr>
+        <tr>
+          <td class="typ" data-label="Typ">Betalning avbruten</td>
+          <td data-label="Referens">res-0040</td>
+          <td data-label="Skapat">2026-12-03 10:31</td>
+          <td data-label="Skickat">1 gång</td>
+          <td data-label="Status"><span class="badge">Levererat</span></td>
+          <td class="act"><a class="btn secondary" href="betalsimulator-besked.html">Skicka igen</a></td>
+        </tr>
+        <tr>
+          <td class="typ" data-label="Typ">Avbrott bekräftat</td>
+          <td data-label="Referens">res-0040</td>
+          <td data-label="Skapat">2026-12-03 10:32</td>
+          <td data-label="Skickat">1 gång</td>
+          <td data-label="Status"><span class="badge">Köat</span></td>
+          <td class="act"><a class="btn secondary" href="betalsimulator-besked.html">Skicka igen</a></td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <p class="note">"Skicka igen" skickar exakt samma besked en gång till och räknar upp "Skickat". Plattformen ska behandla samma besked som ett enda besked.</p>
+  <p class="note">"Köat" betyder att plattformen inte har tagit emot beskedet än; simulatorn försöker igen automatiskt.</p>
+</main>
+</body>
+</html>
