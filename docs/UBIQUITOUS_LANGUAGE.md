@@ -4,7 +4,7 @@
 >
 > **Glossary and nothing else.** A term earns a row when getting its name wrong causes a defect – ambiguity, schema drift, misrouting. A row is one sentence under 200 characters: what the term is and where it lives. Mechanism, rationale, status, and open questions stay in the document that owns them – point, don't restate. A row that needs more is a spec in a cell.
 
-Fokus: Presentkort MVP. Klustren följer de avgränsade kontexterna i `docs/DOMAIN-MAP.md`. Alla termer är `(new)` 2026-12-03 och har bekräftats av användaren i glossary-körningen.
+Fokus: Presentkort MVP. Klustren följer de avgränsade kontexterna i `docs/DOMAIN-MAP.md`. Alla termer är `(new)` 2026-12-03 och har bekräftats av användaren i glossary-körningen eller i kravintervjun för MVP:n.
 
 ## Annonser
 
@@ -12,10 +12,11 @@ Fokus: Presentkort MVP. Klustren följer de avgränsade kontexterna i `docs/DOMA
 |------|-----------|-------------------|-----------------|
 | Presentkort (new) | Digitalt presentkort som en säljare äger och som gäller hos en handlare på handlarlistan. Säljs via en annons. | värdebevis | Annonser |
 | Kod (new) | Presentkortets inlösenkod, en värdehandling. Annonser håller koden fram till försäljningen och lämnar den bara ut till Affär. | | Annonser |
-| Annons (new) | Säljarens erbjudande att sälja ett presentkort: handlare, saldo, pris och kod. Har statusen `aktiv`, `reserverad`, `såld` eller `borttagen`. | listing, erbjudande | Annonser |
-| Lägga upp (new) | Säljarens handling som skapar en aktiv annons. Kräver en identifierad säljare som inte är spärrad. | publicera | Annonser |
+| Annons (new) | Säljarens erbjudande att sälja ett presentkort: handlare, saldo, pris, giltighetsdatum och kod. Har statusen `aktiv`, `reserverad`, `såld` eller `borttagen`. | listing, erbjudande | Annonser |
+| Lägga upp (new) | Säljarens handling som skapar en aktiv annons. Kräver ett konto som har ett öppnat mottagarkonto och inte är spärrat. | publicera | Annonser |
 | Reserverad (new) | Annonsstatus medan en köpares betalning pågår. Annonsen blir `såld` när betalningen hålls kvar och går tillbaka till `aktiv` om betalningen misslyckas eller avbryts. | | Annonser |
 | Saldo (new) | Det belopp i SEK som säljaren uppger att presentkortet har kvar hos handlaren. Plattformen kontrollerar det aldrig. Saldot hos handlaren ligger utanför domänen och har ingen egen term. | angivet saldo, verkligt saldo, kortets värde | Annonser |
+| Giltighetsdatum (new) | Det datum som säljaren uppger att presentkortet gäller till hos handlaren. Plattformen kontrollerar det aldrig. | utgångsdatum | Annonser |
 | Pris (new) | Det belopp i SEK som säljaren sätter fritt och som köparen betalar. | belopp, köpesumma | Annonser |
 | Handlare (new) | Butik där ett presentkort gäller. Handlaren deltar inte på plattformen och finns bara som data på handlarlistan. | merchant, butik (i modellen) | Annonser |
 | Handlarlista (new) | Plattformsägarens lista över godkända handlare vars villkor tillåter vidareförsäljning. Bara handlare på listan kan väljas i en annons. | katalog | Annonser |
@@ -41,12 +42,11 @@ Fokus: Presentkort MVP. Klustren följer de avgränsade kontexterna i `docs/DOMA
 
 | Term | Definition | Avoid (synonyms) | Bounded Context |
 |------|-----------|-------------------|-----------------|
-| Konto (new) | En privatpersons användarkonto med inloggning. Samma konto kan vara säljare i en annons och köpare i en annan affär. | säljarkonto, köparkonto | Konton |
+| Konto (new) | En privatpersons användarkonto som loggar in med BankID. Samma konto kan vara säljare i en annons och köpare i en annan affär. | säljarkonto, köparkonto | Konton |
 | Säljare (new) | Den roll ett konto har för sin egen annons och för affären som skapas av den. Ingen kontotyp. | | Konton |
 | Köpare (new) | Den roll ett konto har i en affär där kontot har köpt. Ingen kontotyp. | kund | Konton |
-| Identifierad säljare (new) | Ett konto som har identifierats med BankID. Det krävs för att lägga upp en annons. | verifierad säljare | Konton |
 | Plattformsägare (new) | Rollen som godkänner handlare, beslutar om reklamationer och spärrar säljare. | admin, moderator | Konton |
-| Spärr (new) | Plattformsägarens manuella åtgärd som hindrar ett konto från att lägga upp nya annonser. Köp påverkas inte. Åtgärden är skild från reklamationsbeslutet. | avstängning | Konton |
+| Spärr (new) | Plattformsägarens manuella åtgärd som hindrar ett konto från att lägga upp annonser och tar bort dess aktiva annonser. Köp påverkas inte. Skild från reklamationsbeslutet. | avstängning | Konton |
 
 ## Notifieringar
 
@@ -59,6 +59,7 @@ Fokus: Presentkort MVP. Klustren följer de avgränsade kontexterna i `docs/DOMA
 | Term | Definition | Avoid (synonyms) | Bounded Context |
 |------|-----------|-------------------|-----------------|
 | Betalleverantör (new) | Extern marknadsplatslösning som håller kvar betalningen och genomför utbetalning och återbetalning. Simulerad i MVP:n bakom ett skyddslager (ACL). | PSP (i domäntext) | Betalleverantör (extern) |
+| Mottagarkonto (new) | Säljarens konto hos betalleverantören som tar emot utbetalningen. Säljaren ansöker om det, och betalleverantören öppnar eller nekar det. | utbetalningskonto | Betalleverantör (extern) |
 
 ## Overloaded Terms
 

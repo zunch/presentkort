@@ -6,10 +6,10 @@
 | Subdomain | Type | Rationale | Owns |
 |-----------|------|-----------|------|
 | Affär (tryggt köp) | core | Det som skiljer marknadsplatsen från allmänna köp- och säljsajter och som North Star mäter; mest regler och tillstånd. | Affärens livscykel: köpa, kvarhållen betalning och utlämning av koden i samma ögonblick, reklamationstid (N dagar från att koden lämnas ut), tidig bekräftelse, reklamation och plattformsägarens reklamationsbeslut (godkänd → full återbetalning, avslagen → utbetalning), utbetalning eller återbetalning |
-| Annonser | supporting | Vanlig marknadsplatsfunktion; nödvändig men inte särskiljande, ska fungera tillräckligt bra. | Annonsen: handlare, saldo, pris, status (aktiv/reserverad/såld/borttagen) och koden fram till försäljning |
+| Annonser | supporting | Vanlig marknadsplatsfunktion; nödvändig men inte särskiljande, ska fungera tillräckligt bra. | Annonsen: handlare, saldo, pris, giltighetsdatum, status (aktiv/reserverad/såld/borttagen) och koden fram till försäljning |
 | Handlarlista | supporting | Referensdata som plattformsägaren sköter; enda regeln är regulatorisk (bara handlare på listan). | Godkända handlare, med notering att villkoren tillåter vidareförsäljning |
 | ~~Reklamation och spärr~~ | – | Uppgick 2026-12-03 vid förenklingen av reklamationen: reklamationen är ett tillstånd och ett beslut i Affär, och spärren en manuell åtgärd i Konton och identitet. | – |
-| Konton och identitet | generic | BankID och inloggning köps in, bakom ett anti-korruptionslager så att testläge och riktigt läge kan bytas. | Konto för köpare och säljare, inloggning, BankID-identifiering av säljare, spärr av säljare (manuell åtgärd av plattformsägaren) |
+| Konton och identitet | generic | BankID och inloggning köps in, bakom ett anti-korruptionslager så att testläge och riktigt läge kan bytas. | Konto för köpare och säljare, inloggning med BankID, spärr av säljare (manuell åtgärd av plattformsägaren) |
 | Betalning | generic | Betalleverantörens marknadsplatslösning; egen betalhantering är ett uttalat icke-mål. Bakom ett anti-korruptionslager. | Kvarhållen betalning, utbetalning, återbetalning |
 | Notifieringar | generic | Köps in; ingen egen domänlogik, men kravet att båda parter ska gå att nå förutsätter den. | E-post till parterna (koden har lämnats ut, reklamationstiden är slut, utbetalt) |
 
@@ -20,7 +20,8 @@
 - Affären ber Betalning hålla kvar köparens betalning och lämnar ut koden från annonsen till köparen i samma ögonblick som betalningen hålls kvar.
 - När koden lämnas ut börjar reklamationstiden, oavsett när köparen öppnar koden. Går den ut utan reklamation sker utbetalning till säljaren; bekräftar köparen tidigare sker utbetalningen direkt.
 - En reklamation stoppar reklamationstiden. Plattformsägarens reklamationsbeslut leder antingen till återbetalning av hela priset till köparen eller till utbetalning till säljaren.
-- Plattformsägaren kan spärra en säljare som en separat åtgärd. En spärrad säljare kan inte lägga upp nya annonser.
+- Plattformsägaren kan spärra en säljare som en separat åtgärd. En spärrad säljare kan inte lägga upp nya annonser, och säljarens aktiva annonser tas bort. Påbörjade affärer fortsätter.
+- När plattformsägaren tar bort en handlare från listan tas handlarens aktiva annonser bort.
 
 ## Worked Example
 <!-- Optional. Named instances, a scenario across subdomains, and the rules it shows. -->
@@ -61,7 +62,7 @@
 | Annonser | Affär | | Customer/Supplier | Reservera annons och lämna ut kod. Koden lämnas bara ut till Affär och bara när köparens betalning hålls kvar. Annonser lämnar aldrig ut koden direkt. |
 | Betalleverantör | Affär | | Anticorruption Layer | Simulerad i MVP:n. Simulatorn efterliknar en marknadsplatslösning (kvarhållen betalning, utbetalning, återbetalning, asynkrona besked som kan komma flera gånger), så Affär hanterar besked idempotent. Signaturkontroll av webhooks krävs när en riktig leverantör kopplas in. |
 | BankID-leverantör | Konton | | Anticorruption Layer | Simulerad i MVP:n. Tunt lager: identitet och personnummer. |
-| Konton | Annonser, Affär | | Open Host Service | Identitets-API i processen: inloggad användare, identifierad säljare, spärrstatus. Plattformsägaren spärrar manuellt i Konton. |
+| Konton | Annonser, Affär | | Open Host Service | Identitets-API i processen: inloggad användare och spärrstatus. Plattformsägaren spärrar manuellt i Konton. |
 | ~~Affär~~ | ~~Reklamation~~ | synkront anrop: öppna reklamation | – | Upphörde 2026-12-03: Reklamation uppgick i Affär. Att öppna reklamation, besluta och påbörja utbetalning sker nu i samma transaktion i Affär. |
 | ~~Affär~~ | ~~Reklamation~~ | integrationshändelse: beslut fattat | – | Upphörde 2026-12-03, samma skäl. |
 | Affär, Konton | Notifieringar | | Conformist | Integrationshändelser byggda för ändamålet, publicerade efter commit och mottagna idempotent. Outbox väntar till live-temat. |
