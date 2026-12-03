@@ -20,11 +20,11 @@ Många sitter på presentkort de aldrig använder: kortet gäller i fel butik, i
 
 ## Product Principles
 - **Säkerhet och korrekta saldon går före bekvämlighet** – vid krock väljer vi det som skyddar köparens pengar och kortets värde, även om det ger ett extra steg eller längre väntan för säljaren.
-- **Betalningar går alltid via en betalleverantör** – plattformen hanterar aldrig kortuppgifter eller kundmedel själv. Kvarhållna pengar och utbetalningar sker i leverantörens marknadsplatslösning.
+- **Betalningar går alltid via en betalleverantör** – plattformen hanterar aldrig kortuppgifter eller kundmedel själv. Kvarhållen betalning och utbetalningar sker i leverantörens marknadsplatslösning.
 
 ## Non-Goals
 - **Native-appar** – webben räcker för säljare och köpare. (2026-12-03, första produktintervjun)
-- **Egen betalhantering** – plattformen är aldrig betalningsförmedlare och håller aldrig kundmedel själv. Kvarhållna pengar och utbetalningar går via betalleverantörens marknadsplatslösning. (2026-12-03, första produktintervjun; bekräftat vid pivoten till andrahandsmarknad)
+- **Egen betalhantering** – plattformen är aldrig betalningsförmedlare och håller aldrig kundmedel själv. Kvarhållen betalning och utbetalningar går via betalleverantörens marknadsplatslösning. (2026-12-03, första produktintervjun; bekräftat vid pivoten till andrahandsmarknad)
 
 ## Proportionality
 <!-- Facts, not philosophy – preserve any answers already written; `unknown` beats an empty line. -->
@@ -43,7 +43,7 @@ Många sitter på presentkort de aldrig använder: kortet gäller i fel butik, i
 ## Strategic Constraints
 - **Business**: prototyp som drivs av en person. Plattformen tar på sikt en procentavgift från säljaren, som dras innan utbetalning. Avgiften börjar gälla med live-temat.
 - **Regulatory**: bara handlare vars villkor tillåter vidareförsäljning av presentkort får finnas på listan. Pengar mellan privatpersoner ska gå via betalleverantörens marknadsplatslösning, så att plattformen inte tar emot kundmedel. GDPR gäller för kontouppgifter, BankID-identitet och koder. Koder är värdehandlingar och lämnas bara ut till köparen, i samma ögonblick som betalningen hålls kvar.
-- **Technical**: svenskt gränssnitt, bara SEK. Alla externa tjänster (BankID, betalleverantör med kvarhållna pengar, e-post) simuleras tills live-temat. Bara digitala koder; ingen frakt.
+- **Technical**: svenskt gränssnitt, bara SEK. Alla externa tjänster (BankID, betalleverantör med kvarhållen betalning, e-post) simuleras tills live-temat. Bara digitala koder; ingen frakt.
 
 ## Roadmap Themes
 <!-- Themes, not features; features are decided downstream in a feature-scope PRD. -->
@@ -51,7 +51,7 @@ Många sitter på presentkort de aldrig använder: kortet gäller i fel butik, i
 - **Live-pengar och riktig BankID** – riktiga betalningar och utbetalningar, och avgiften från säljaren börjar gälla. Gör marknadsplatsen till en riktig affär.
 
 ## Open Questions
-- Vilken betalleverantör (marknadsplatslösning med kvarhållna pengar) och vilken BankID-leverantör ska användas? Avgörs inför live-temat; MVP:n kör simulatorer.
+- Vilken betalleverantör (marknadsplatslösning med kvarhållen betalning) och vilken BankID-leverantör ska användas? Avgörs inför live-temat; MVP:n kör simulatorer.
 - Hur hög ska säljarens avgift vara, i procent av försäljningspriset?
 - Hur många dagar (N) ska reklamationstiden vara, räknat från att koden lämnas ut? Den måste räcka för att köparen hinner kontrollera koden. Tidigare förslag: 7 dagar efter köparens bekräftelse.
 - Area to revisit: juridiska krav inför live – förmedling av pengar, konsumentskydd mellan privatpersoner och handlares villkor för vidareförsäljning. Avgörs med juridisk bedömning före live-temat.
@@ -63,9 +63,9 @@ Många sitter på presentkort de aldrig använder: kortet gäller i fel butik, i
 | **Pivot:** andrahandsmarknad där privatpersoner säljer presentkort de redan äger och som gäller hos en viss handlare. Handlaren deltar inte. | Användaren valde modellen där säljaren är en privatperson. Ersätter plattformsmodellen där handlare sålde nya kort. | 2026-12-03 |
 | Säljarens problem är det primära: ett oönskat kort ska bli pengar | Säljaren står för utbudet och har det tydligaste problemet. Köparen lockas av rabatt. | 2026-12-03 |
 | ~~Köparens betalning hålls kvar och släpps efter bekräftelse plus reklamationstid~~ | Ersatt av en enda reklamationstid från att koden lämnas ut. | 2026-12-03 |
-| Köparens betalning hålls kvar, och utbetalning sker automatiskt när reklamationstiden (N dagar från att koden lämnas ut) har gått ut utan reklamation. Köparen kan bekräfta tidigare, och då sker utbetalningen direkt. | Köparen kan inte kontrollera kortet i förväg, så kvarhållna pengar ger skyddet. En enda klocka tar bort fallet att köparen aldrig bekräftar. Priset är att köparen måste kontrollera koden inom N dagar. | 2026-12-03 |
+| Köparens betalning hålls kvar, och utbetalning sker automatiskt när reklamationstiden (N dagar från att koden lämnas ut) har gått ut utan reklamation. Köparen kan bekräfta tidigare, och då sker utbetalningen direkt. | Köparen kan inte kontrollera kortet i förväg, så den kvarhållna betalningen ger skyddet. En enda klocka tar bort fallet att köparen aldrig bekräftar. Priset är att köparen måste kontrollera koden inom N dagar. | 2026-12-03 |
 | Säljare identifieras med BankID; vid fusk spärras säljaren och kan polisanmälas | Säljaren känner fortfarande koden och kan använda den efter försäljningen. Identifiering gör fusk spårbart. | 2026-12-03 |
-| Konto för både säljare och köpare | Kvarhållna pengar, reklamation och utbetalning kräver att båda parter kan nås. | 2026-12-03 |
+| Konto för både säljare och köpare | Kvarhållen betalning, reklamation och utbetalning kräver att båda parter kan nås. | 2026-12-03 |
 | Säljaren sätter priset fritt | Enklast. Alternativen att plattformen köper in kortet eller budgivning valdes bort. | 2026-12-03 |
 | Bara digitala koder | Ingen frakt. Fysiska kort valdes bort för nu. | 2026-12-03 |
 | Bara handlare på en lista som plattformen godkänt | Handlarens villkor måste tillåta vidareförsäljning. Handlaren är bara data på plattformen. | 2026-12-03 |

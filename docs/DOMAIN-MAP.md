@@ -10,8 +10,8 @@
 | Handlarlista | supporting | Referensdata som plattformsägaren sköter; enda regeln är regulatorisk (bara handlare på listan). | Godkända handlare, med notering att villkoren tillåter vidareförsäljning |
 | ~~Reklamation och spärr~~ | – | Uppgick 2026-12-03 vid förenklingen av reklamationen: reklamationen är ett tillstånd och ett beslut i Affär, och spärren en manuell åtgärd i Konton och identitet. | – |
 | Konton och identitet | generic | BankID och inloggning köps in, bakom ett anti-korruptionslager så att testläge och riktigt läge kan bytas. | Konto för köpare och säljare, inloggning, BankID-identifiering av säljare, spärr av säljare (manuell åtgärd av plattformsägaren) |
-| Betalning | generic | Betalleverantörens marknadsplatslösning; egen betalhantering är ett uttalat icke-mål. Bakom ett anti-korruptionslager. | Kvarhållna pengar, utbetalning, återbetalning |
-| Notifieringar | generic | Köps in; ingen egen domänlogik, men kravet att båda parter ska gå att nå förutsätter den. | E-post till parterna (koden finns, reklamationstiden är slut, utbetalt) |
+| Betalning | generic | Betalleverantörens marknadsplatslösning; egen betalhantering är ett uttalat icke-mål. Bakom ett anti-korruptionslager. | Kvarhållen betalning, utbetalning, återbetalning |
+| Notifieringar | generic | Köps in; ingen egen domänlogik, men kravet att båda parter ska gå att nå förutsätter den. | E-post till parterna (koden har lämnats ut, reklamationstiden är slut, utbetalt) |
 
 ## Relationships
 <!-- Optional. How subdomains relate, in domain language ("a visit happens at a facility"). -->
@@ -45,7 +45,7 @@
 | ~~Reklamation~~ | Uppgick i Affär 2026-12-03; spärr flyttade till Konton. | – | – | – |
 | Konton | Konto, inloggning, BankID-identifiering, spärr av säljare | Konton och identitet | en utvecklare | bestäms senare (modul i modulär monolit) |
 | Notifieringar | Skickar e-post när något händer i andra kontexter | Notifieringar | en utvecklare | bestäms senare (modul i modulär monolit) |
-| Betalleverantör (extern) | Marknadsplatslösning med kvarhållna pengar | Betalning | leverantören | simulator i MVP:n |
+| Betalleverantör (extern) | Marknadsplatslösning med kvarhållen betalning | Betalning | leverantören | simulator i MVP:n |
 | BankID-leverantör (extern) | Identifiering | Konton och identitet (del) | leverantören | simulator i MVP:n |
 | E-posttjänst (extern) | Skickar e-post | Notifieringar (del) | leverantören | simulator i MVP:n |
 
