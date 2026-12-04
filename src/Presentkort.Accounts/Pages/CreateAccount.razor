@@ -1,0 +1,79 @@
+@page "/create-account"
+@attribute [Authorize]
+@attribute [AvailableWithoutEmail]
+@inject AccountRepository Repository
+@inject NavigationManager Navigation
+
+<PageHeader Title="Skapa konto" />
+
+@if (_account is not null)
+{
+    <section class="box">
+        <h2>Från BankID</h2>
+        <div class="kv"><span class="k">Namn</span><span class="v" data-testid="bankid-name">@_account.Name</span></div>
+        <div class="kv"><span class="k">Personnummer</span><span class="v" data-testid="bankid-personal-identity-number">@_account.PersonalIdentityNumber</span></div>
+        <p class="muted">Personnumret visas aldrig för andra konton.</p>
+    </section>
+
+    <form class="box" method="post" @formname="create-account" @onsubmit="SaveAsync" novalidate>
+        <AntiforgeryToken />
+        <div class="field">
+            <label for="email">E-postadress</label>
+            <input id="email" name="Email" type="email" value="@Email" placeholder="namn@exempel.se"
+                   autocomplete="email" aria-invalid="@(_invalid ? "true" : null)" aria-describedby="email-help" />
+            @if (_invalid)
+            {
+                <div class="error" role="alert">@EmailAddress.ErrorMessage</div>
+            }
+            <p class="muted" id="email-help">Notifieringar skickas med e-post. I testläget hamnar de i Inkorg i appen.</p>
+        </div>
+        <button class="btn" type="submit">Fortsätt</button>
+    </form>
+}
+
+@code {
+    [CascadingParameter] private HttpContext HttpContext { get; set; } = default!;
+
+    [SupplyParameterFromQuery(Name = Paths.ReturnUrlParameter)] private string? ReturnUrl { get; set; }
+
+    [SupplyParameterFromForm(FormName = "create-account")] private string? Email { get; set; }
+
+    private Account? _account;
+    private bool _invalid;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _account = Session.AccountId(HttpContext.User) is { } id ? await Repository.FindAsync(id, HttpContext.RequestAborted) : null;
+        if (_account is null)
+        {
+            await Session.SignOutAsync(HttpContext);
+            Navigation.NavigateTo(Paths.Login);
+        }
+        else if (_account.Email is not null)
+        {
+            // The email address is entered once; it cannot be changed here. The session may still say it is missing,
+            // when another browser saved it, so the cookie is issued again before the email gate sees it.
+            await Session.SignInAsync(HttpContext, _account, Session.HasPlatformOwnerRole(HttpContext.User));
+            Navigation.NavigateTo(Paths.ReturnUrl(ReturnUrl));
+        }
+    }
+
+    private async Task SaveAsync()
+    {
+        if (_account is not { Email: null })
+        {
+            return;
+        }
+
+        if (EmailAddress.Parse(Email) is not { } address)
+        {
+            _invalid = true;
+            return;
+        }
+
+        await Repository.SaveEmailAsync(_account.Id, address, HttpContext.RequestAborted);
+        _account.Email = address;
+        await Session.SignInAsync(HttpContext, _account, Session.HasPlatformOwnerRole(HttpContext.User));
+        Navigation.NavigateTo(Paths.ReturnUrl(ReturnUrl));
+    }
+}

@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <BlazorDisableThrowNavigationException>true</BlazorDisableThrowNavigationException>
+    <UserSecretsId>presentkort-web</UserSecretsId>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" PrivateAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../Presentkort.Shared/Presentkort.Shared.csproj" />
+    <ProjectReference Include="../Presentkort.Accounts/Presentkort.Accounts.csproj" />
+    <ProjectReference Include="../Presentkort.Listings/Presentkort.Listings.csproj" />
+    <ProjectReference Include="../Presentkort.Deals/Presentkort.Deals.csproj" />
+    <ProjectReference Include="../Presentkort.Notifications/Presentkort.Notifications.csproj" />
+    <ProjectReference Include="../Presentkort.Simulators.BankId/Presentkort.Simulators.BankId.csproj" />
+    <ProjectReference Include="../Presentkort.Simulators.PaymentProvider/Presentkort.Simulators.PaymentProvider.csproj" />
+    <ProjectReference Include="../Presentkort.Simulators.Email/Presentkort.Simulators.Email.csproj" />
+  </ItemGroup>
+
+</Project>

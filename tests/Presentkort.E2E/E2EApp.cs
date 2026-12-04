@@ -1,0 +1,65 @@
+using System.Net;
+using System.Net.Sockets;
+using Presentkort.Tests.TestHost;
+
+namespace Presentkort.E2E;
+
+/// <summary>
+/// The app on Kestrel against its own empty database, so that a real browser reaches it, and browser contexts
+/// 360 px wide unless stated otherwise.
+/// </summary>
+public sealed class E2EApp : IAsyncDisposable
+{
+    private readonly List<IBrowserContext> _contexts = [];
+    private readonly IBrowser _browser;
+
+    private E2EApp(PresentkortApp app, IBrowser browser, string url)
+    {
+        App = app;
+        _browser = browser;
+        Url = url;
+    }
+
+    public PresentkortApp App { get; }
+
+    public string Url { get; }
+
+    public static async Task<E2EApp> StartAsync(PostgresContainer postgres, BrowserFixture browser)
+    {
+        var app = new PresentkortApp(await postgres.NewDatabaseAsync());
+        var port = FreePort();
+        app.UseKestrel(port);
+        app.StartServer();
+        return new E2EApp(app, browser.Browser, $"http://localhost:{port}");
+    }
+
+    /// <summary>A new browser with its own cookies, like another tester.</summary>
+    public async Task<IPage> NewPageAsync(int width = 360)
+    {
+        var context = await _browser.NewContextAsync(new BrowserNewContextOptions
+        {
+            BaseURL = Url,
+            ViewportSize = new ViewportSize { Width = width, Height = 800 },
+            Locale = "sv-SE",
+        });
+        _contexts.Add(context);
+        return await context.NewPageAsync();
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        foreach (var context in _contexts)
+        {
+            await context.DisposeAsync();
+        }
+
+        await App.DisposeAsync();
+    }
+
+    private static int FreePort()
+    {
+        using var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        return ((IPEndPoint)listener.LocalEndpoint).Port;
+    }
+}

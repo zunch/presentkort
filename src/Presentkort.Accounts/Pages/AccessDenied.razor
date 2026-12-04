@@ -1,0 +1,10 @@
+@page "/access-denied"
+@attribute [AvailableWithoutEmail]
+
+<PageHeader Title="Åtkomst nekad" Back="@Paths.More" />
+
+<section class="box">
+    <h1 class="heading">Sidan kräver plattformsägarrollen</h1>
+    <p>Rollen ges bara med plattformsägarlösenordet och gäller under den här sessionen.</p>
+    <a class="btn" href="@Paths.PlatformOwnerPassword">Ange plattformsägarlösenord</a>
+</section>

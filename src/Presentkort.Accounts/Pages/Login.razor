@@ -1,0 +1,42 @@
+@page "/login"
+@attribute [AvailableWithoutEmail]
+@inject BankIdLogin BankIdLogin
+@inject NavigationManager Navigation
+
+<PageHeader Title="Logga in" Back="/" />
+
+<section class="login">
+    <div class="login-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><path d="M12 3a4 4 0 1 1 0 8 4 4 0 0 1 0-8zm0 10c4.4 0 8 2.2 8 5v3H4v-3c0-2.8 3.6-5 8-5z" /></svg>
+    </div>
+    <h1>Logga in</h1>
+    @if (Failed)
+    {
+        <div class="error" role="alert">Inloggningen genomfördes inte.</div>
+    }
+    else
+    {
+        <p>Alla konton loggar in med BankID. Kontot skapas första gången du loggar in.</p>
+    }
+    <form method="post" @formname="login" @onsubmit="StartAsync">
+        <AntiforgeryToken />
+        <button class="btn" type="submit">@(Failed ? "Försök igen" : "Logga in med BankID")</button>
+    </form>
+    <p class="info">I testläget används en BankID-simulator. Använd påhittade personnummer och namn.</p>
+</section>
+
+@code {
+    [CascadingParameter] private HttpContext HttpContext { get; set; } = default!;
+
+    [SupplyParameterFromQuery(Name = Paths.ReturnUrlParameter)] private string? ReturnUrl { get; set; }
+
+    [SupplyParameterFromQuery(Name = "failed")] private string? FailedParameter { get; set; }
+
+    private bool Failed => FailedParameter is not null;
+
+    private async Task StartAsync()
+    {
+        var simulatorUrl = await BankIdLogin.StartAsync(HttpContext, Paths.ReturnUrl(ReturnUrl));
+        Navigation.NavigateTo(simulatorUrl);
+    }
+}

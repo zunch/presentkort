@@ -95,9 +95,20 @@
       "id": "S01",
       "name": "Grund och inloggning med BankID",
       "dependsOn": [],
-      "status": "pending",
+      "status": "done",
       "fis": "s01-grund-och-inloggning-med-bankid.md",
-      "completedTaskIds": [],
+      "completedTaskIds": [
+        "TI01",
+        "TI02",
+        "TI03",
+        "TI04",
+        "TI05",
+        "TI06",
+        "TI07",
+        "TI08",
+        "TI09",
+        "TI10"
+      ],
       "scope": "Walking skeleton for the app shell: every user flow starts with 'logga in med BankID → ange e-post första gången → inloggad'. Sets up the .NET 10 Blazor solution with one module per bounded context and the architecture test (ADR-001), PostgreSQL with EF Core migrations, the test suites (xUnit + Testcontainers, Playwright at 360 px), the shared page chrome with the testlägesremsa, and the per-environment settings for N, påminnelsetid and reservationstid with the startup refusal when påminnelsetid is not shorter than N. Delivers FR1 (konto, BankID-simulatorn with chosen outcome, e-postadress, plattformsägarlösenord giving the role for the session) except the spärr behaviour, which S09 owns. Owns the Konton module's konto and session seam that every later story uses.",
       "sourceRefs": [
         "docs/specs/mvp-tryggt-kop-och-salj/prd.md#fr1-inloggning-med-bankid",
@@ -118,7 +129,11 @@
         "docs/wireframes/mvp-tryggt-kop-och-salj/plattformsagare-losenord.html",
         "docs/design/Presentkortsapp.pdf"
       ],
-      "sequencing": "First: greenfield repository, and every other story builds on its solution, modules, test suites and login."
+      "sequencing": "First: greenfield repository, and every other story builds on its solution, modules, test suites and login.",
+      "verified": {
+        "at": "2026-12-04",
+        "summary": "Full tier green: build 0 warnings, integration 13/13, E2E 9/9 at 360 and 1280 px, no pending model changes; architecture test shown to fail on a deliberate boundary break; review fixed the email-gate redirect loop; visual validation P3 findings fixed."
+      }
     },
     {
       "id": "S02",

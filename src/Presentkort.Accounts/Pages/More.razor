@@ -1,0 +1,68 @@
+@page "/more"
+@inject IAccounts Accounts
+@inject NavigationManager Navigation
+
+<PageHeader Title="Mer" />
+
+@if (_account is null)
+{
+    <a class="btn" href="@Paths.Login">Logga in med BankID</a>
+}
+else
+{
+    <section class="box profile">
+        <span class="avatar" aria-hidden="true">@Initials(_account.Name)</span>
+        <div class="grow">
+            <div class="name" data-testid="profile-name">@_account.Name</div>
+            <div class="muted" data-testid="profile-email">@_account.Email</div>
+        </div>
+    </section>
+
+    <div class="section-label">Plattformsägare</div>
+    <nav class="box menu" aria-label="Plattformsägare">
+        @if (_account.HasPlatformOwnerRole)
+        {
+            <a class="row" href="@Paths.PlatformOwner">
+                <span class="grow">Plattformsägare (aktiv)</span>
+                <span class="chev" aria-hidden="true">›</span>
+            </a>
+        }
+        else
+        {
+            <a class="row" href="@Paths.PlatformOwnerPassword">
+                <span class="grow">Plattformsägare<span class="muted block">Kräver plattformsägarlösenord</span></span>
+                <span class="chev" aria-hidden="true">›</span>
+            </a>
+        }
+    </nav>
+
+    <section class="box">
+        <h2>Om testläget</h2>
+        <p class="muted">Det här är ett testläge. Inga riktiga pengar dras eller betalas ut.</p>
+        <p class="muted">Mejl skickas inte på riktigt – de hamnar bara i Inkorg i appen.</p>
+        <p class="muted">Använd påhittade uppgifter, aldrig riktiga koder, kort- eller kontouppgifter.</p>
+    </section>
+
+    <form method="post" @formname="logout" @onsubmit="LogOutAsync">
+        <AntiforgeryToken />
+        <button class="btn secondary" type="submit">Logga ut</button>
+    </form>
+}
+
+@code {
+    [CascadingParameter] private HttpContext HttpContext { get; set; } = default!;
+
+    private CurrentAccount? _account;
+
+    protected override async Task OnInitializedAsync() =>
+        _account = await Accounts.GetCurrentAccountAsync(HttpContext.User, HttpContext.RequestAborted);
+
+    private async Task LogOutAsync()
+    {
+        await Session.SignOutAsync(HttpContext);
+        Navigation.NavigateTo(Paths.More);
+    }
+
+    private static string Initials(string name) =>
+        string.Concat(name.Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(2).Select(part => char.ToUpperInvariant(part[0])));
+}
