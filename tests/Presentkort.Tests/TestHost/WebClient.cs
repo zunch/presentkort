@@ -26,7 +26,13 @@ public sealed partial class WebClient(PresentkortApp app) : IDisposable
     }
 
     /// <summary>Submits the form named <paramref name="form"/> on the open page.</summary>
-    public async Task SubmitAsync(string form, params (string Name, string Value)[] fields)
+    public Task SubmitAsync(string form, params (string Name, string Value)[] fields) => PostAsync(Url!.PathAndQuery, form, fields);
+
+    /// <summary>
+    /// Posts the form named <paramref name="form"/> to <paramref name="url"/> with the open page's antiforgery token, as a
+    /// post made directly rather than from the page that shows the form.
+    /// </summary>
+    public async Task PostAsync(string url, string form, params (string Name, string Value)[] fields)
     {
         var token = AntiforgeryToken().Match(Html);
         Assert.True(token.Success, $"No antiforgery token on {Url} ({Status})");
@@ -36,7 +42,7 @@ public sealed partial class WebClient(PresentkortApp app) : IDisposable
             new("_handler", form),
         };
         content.AddRange(fields.Select(f => new KeyValuePair<string, string>(f.Name, f.Value)));
-        await KeepAsync(await _http.PostAsync(Url, new FormUrlEncodedContent(content)));
+        await KeepAsync(await _http.PostAsync(url, new FormUrlEncodedContent(content)));
     }
 
     /// <summary>The whole login with a new test identity, with an email address on the account's first login.</summary>

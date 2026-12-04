@@ -1,25 +1,21 @@
 using System.Collections.Concurrent;
 using System.Net;
-using Microsoft.AspNetCore.Authorization;
-using Microsoft.AspNetCore.Builder;
+using System.Security.Cryptography;
 using Microsoft.AspNetCore.Hosting;
-using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Npgsql;
-using Presentkort.Accounts;
 using Presentkort.Simulators.PaymentProvider;
 
 namespace Presentkort.Tests.TestHost;
 
 /// <summary>
 /// The app against its own database, with the environment's settings set by the test. A setting with the value
-/// null is removed from the environment. The app also has a test page that requires the platform owner role, the
-/// payment provider simulator's webhook calls pass through <see cref="Webhook"/>, and every log line is kept in
-/// <see cref="Logs"/>. The poller waits an hour between passes unless the test sets <c>Settings:PollerInterval</c>.
+/// null is removed from the environment. The code's keys are generated for the test run. The payment provider
+/// simulator's webhook calls pass through <see cref="Webhook"/>, and every log line is kept in <see cref="Logs"/>. The poller waits an hour between passes unless the test sets <c>Settings:PollerInterval</c>.
 /// </summary>
 public sealed class PresentkortApp(
     string connectionString,
@@ -28,7 +24,13 @@ public sealed class PresentkortApp(
     : WebApplicationFactory<Program>
 {
     public const string PlatformOwnerPassword = "correct-password-in-test";
-    public const string PlatformOwnerTestPage = "/test/platform-owner";
+
+    /// <summary>The code's encryption key, the active one, and its HMAC key: generated once per test run.</summary>
+    public static readonly string CodeKey = NewKey();
+
+    public static readonly string CodeHmacKey = NewKey();
+
+    public const string CodeKeyId = "test1";
 
     public string ConnectionString { get; } = connectionString;
 
@@ -50,7 +52,12 @@ public sealed class PresentkortApp(
         ["PlatformOwner:Password"] = PlatformOwnerPassword,
         ["PaymentProviderSimulator:WebhookUrl"] = "http://localhost/payment-provider/webhook",
         ["Settings:PollerInterval"] = "01:00:00",
+        ["GiftCardCode:ActiveKeyId"] = CodeKeyId,
+        [$"GiftCardCode:EncryptionKeys:{CodeKeyId}"] = CodeKey,
+        ["GiftCardCode:HmacKey"] = CodeHmacKey,
     };
+
+    public static string NewKey() => Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
@@ -71,7 +78,6 @@ public sealed class PresentkortApp(
         builder.ConfigureLogging(logging => logging.AddProvider(new CapturingLoggerProvider(Logs)));
         builder.ConfigureServices(s =>
         {
-            s.AddSingleton<IStartupFilter, PlatformOwnerTestPageFilter>();
             var webhook = s.AddHttpClient(PaymentProviderSimulatorModule.WebhookClient)
                 .AddHttpMessageHandler(() => new WebhookProbeHandler(Webhook));
             if (InMemoryWebhook)
@@ -151,23 +157,5 @@ public sealed class PresentkortApp(
             public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter) =>
                 logs.Enqueue($"{logLevel} {category}: {formatter(state, exception)} {exception}");
         }
-    }
-
-    /// <summary>A page only the platform owner role reaches, like a real platform owner page in later stories.</summary>
-    private sealed class PlatformOwnerTestPageFilter : IStartupFilter
-    {
-        public Action<IApplicationBuilder> Configure(Action<IApplicationBuilder> next) => app =>
-        {
-            app.UseWhen(http => http.Request.Path == PlatformOwnerTestPage, page =>
-            {
-                page.UseRouting();
-                page.UseAuthentication();
-                page.UseAuthorization();
-                page.UseEndpoints(endpoints => endpoints
-                    .MapGet(PlatformOwnerTestPage, () => Results.Content("<h1>Plattformsägarens testsida</h1>", "text/html; charset=utf-8"))
-                    .RequireAuthorization(new AuthorizeAttribute { Policy = PlatformOwnerRole.Policy }));
-            });
-            next(app);
-        };
     }
 }

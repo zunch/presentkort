@@ -4,14 +4,22 @@
 {
     <SectionContent SectionName="@BackSection"><a href="@Back" aria-label="Tillbaka">←</a></SectionContent>
 }
+@if (Action is not null)
+{
+    <SectionContent SectionName="@ActionSection">@Action</SectionContent>
+}
 
 @code {
     internal const string TitleSection = "appbar-title";
     internal const string BackSection = "appbar-back";
+    internal const string ActionSection = "appbar-action";
 
     /// <summary>The page title in the app bar and the browser tab.</summary>
     [Parameter, EditorRequired] public string Title { get; set; } = "";
 
     /// <summary>Where the back arrow leads; no arrow when null.</summary>
     [Parameter] public string? Back { get; set; }
+
+    /// <summary>The page's action at the right of the app bar on mobile, such as a link with an icon; none when null.</summary>
+    [Parameter] public RenderFragment? Action { get; set; }
 }

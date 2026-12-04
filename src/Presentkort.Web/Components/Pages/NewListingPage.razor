@@ -1,32 +1,136 @@
 @page "/listings/new"
 @attribute [Authorize]
-@using Presentkort.Accounts
+@using Microsoft.Extensions.Options
+@using Presentkort.Shared.Configuration
 @inject IAccounts Accounts
+@inject IListings Listings
+@inject IOptions<AppSettings> Settings
 @inject NavigationManager Navigation
 
-<PageHeader Title="Lägg upp annons" />
+<PageHeader Title="Lägg upp annons" Back="/my-listings">
+    <Action><a href="/my-listings" aria-label="Avbryt">✕</a></Action>
+</PageHeader>
 
-@if (_mayPublish)
-{
-    <section class="box">
-        <h1 class="heading">Lägg upp annons</h1>
-        <p class="muted">Formuläret för att lägga upp en annons kommer här.</p>
-    </section>
-}
+@* Always rendered, so that a post from an account that may not publish reaches the gate's redirect instead of an
+   error for a form the page does not show. *@
+<form class="@(_mayPublish ? "box" : null)" method="post" @formname="publish" @onsubmit="PublishAsync" novalidate>
+    <AntiforgeryToken />
+    @if (_mayPublish)
+    {
+        <h1 class="visually-hidden">Lägg upp annons</h1>
+
+        <div class="field">
+            <label for="merchant">Handlare <span class="req" aria-hidden="true">*</span></label>
+            <select id="merchant" name="MerchantId" aria-invalid="@Invalid(nameof(PublishRequest.MerchantId))"
+                    aria-describedby="@ErrorId(nameof(PublishRequest.MerchantId))">
+                <option value="">Välj handlare</option>
+                @foreach (var merchant in _merchants)
+                {
+                    <option value="@merchant.Id" selected="@(merchant.Id.ToString() == MerchantId)">@merchant.Name</option>
+                }
+            </select>
+            @FieldError(nameof(PublishRequest.MerchantId))
+        </div>
+
+        <div class="field">
+            <label for="balance">Saldo (kr) <span class="req" aria-hidden="true">*</span></label>
+            <input id="balance" name="Balance" type="text" inputmode="numeric" value="@Balance"
+                   aria-invalid="@Invalid(nameof(PublishRequest.Balance))" aria-describedby="@ErrorId(nameof(PublishRequest.Balance))" />
+            @FieldError(nameof(PublishRequest.Balance))
+        </div>
+
+        <div class="field">
+            <label for="price">Pris (kr) <span class="req" aria-hidden="true">*</span></label>
+            <input id="price" name="Price" type="text" inputmode="numeric" value="@Price"
+                   aria-invalid="@Invalid(nameof(PublishRequest.Price))" aria-describedby="price-hint @ErrorId(nameof(PublishRequest.Price))" />
+            <div class="hint" id="price-hint">Större än 0 och högst lika med saldot</div>
+            @FieldError(nameof(PublishRequest.Price))
+        </div>
+
+        <div class="field">
+            <label for="valid-until">Giltighetsdatum <span class="req" aria-hidden="true">*</span></label>
+            <input id="valid-until" name="ValidUntil" type="date" value="@ValidUntil"
+                   aria-invalid="@Invalid(nameof(PublishRequest.ValidUntil))" aria-describedby="valid-until-hint @ErrorId(nameof(PublishRequest.ValidUntil))" />
+            <div class="hint" id="valid-until-hint">Kortet måste gälla minst hela reklamationstiden (@SwedishFormat.Duration(Settings.Value.ComplaintPeriod))</div>
+            @FieldError(nameof(PublishRequest.ValidUntil))
+        </div>
+
+        <div class="field">
+            <label for="code">Kod <span class="req" aria-hidden="true">*</span></label>
+            <input id="code" name="Code" type="text" autocomplete="off" spellcheck="false" value="@Code"
+                   aria-invalid="@Invalid(nameof(PublishRequest.Code))" aria-describedby="code-hint @ErrorId(nameof(PublishRequest.Code))" />
+            <div class="hint" id="code-hint">Visas bara för dig, och för köparen när betalningen hålls kvar</div>
+            @FieldError(nameof(PublishRequest.Code))
+        </div>
+
+        <button class="btn" type="submit">Lägg upp</button>
+    }
+</form>
 
 @code {
     [CascadingParameter] private HttpContext HttpContext { get; set; } = default!;
 
-    private bool _mayPublish;
+    [SupplyParameterFromForm(FormName = "publish")] private string? MerchantId { get; set; }
 
-    /// <summary>Publishing requires an opened recipient account: without one the seller is sent to apply for it.</summary>
+    [SupplyParameterFromForm(FormName = "publish")] private string? Balance { get; set; }
+
+    [SupplyParameterFromForm(FormName = "publish")] private string? Price { get; set; }
+
+    [SupplyParameterFromForm(FormName = "publish")] private string? ValidUntil { get; set; }
+
+    [SupplyParameterFromForm(FormName = "publish")] private string? Code { get; set; }
+
+    private CurrentAccount? _account;
+    private bool _mayPublish;
+    private IReadOnlyList<MerchantSummary> _merchants = [];
+    private IReadOnlyDictionary<string, string> _errors = new Dictionary<string, string>();
+
+    /// <summary>
+    /// Publishing requires an opened recipient account: without one the seller is sent to apply for it. Asked on every
+    /// request, so a post is refused the same way as the page.
+    /// </summary>
     protected override async Task OnInitializedAsync()
     {
-        var account = await Accounts.GetCurrentAccountAsync(HttpContext.User, HttpContext.RequestAborted);
-        _mayPublish = account is not null && await Accounts.MayPublishAsync(account.Id, HttpContext.RequestAborted);
+        var ct = HttpContext.RequestAborted;
+        _account = await Accounts.GetCurrentAccountAsync(HttpContext.User, ct);
+        _mayPublish = _account is not null && await Accounts.MayPublishAsync(_account.Id, ct);
         if (!_mayPublish)
         {
-            Navigation.NavigateTo(account is null ? "/login" : "/recipient-account");
+            Navigation.NavigateTo(_account is null ? "/login" : "/recipient-account");
+            return;
         }
+
+        _merchants = await Listings.GetMerchantListAsync(ct);
     }
+
+    private async Task PublishAsync()
+    {
+        if (!_mayPublish || _account is null)
+        {
+            return;
+        }
+
+        var result = await Listings.PublishAsync(new PublishRequest(
+            _account.Id, Guid.TryParse(MerchantId, out var merchantId) ? merchantId : null, Balance, Price, ValidUntil, Code),
+            HttpContext.RequestAborted);
+        if (result.Published)
+        {
+            Navigation.NavigateTo($"/my-listings/{result.ListingId}");
+            return;
+        }
+
+        _errors = result.Errors;
+    }
+
+    private string? Invalid(string field) => _errors.ContainsKey(field) ? "true" : null;
+
+    private string? ErrorId(string field) => _errors.ContainsKey(field) ? $"{field}-error" : null;
+
+    private RenderFragment FieldError(string field) => __builder =>
+    {
+        if (_errors.TryGetValue(field, out var error))
+        {
+            <div class="error" id="@($"{field}-error")" data-testid="@($"{field}-error")">@error</div>
+        }
+    };
 }

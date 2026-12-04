@@ -186,9 +186,25 @@
       "dependsOn": [
         "S02"
       ],
-      "status": "pending",
       "fis": "s03-handlarlista-lagga-upp-och-bladdra.md",
-      "completedTaskIds": [],
+      "completedTaskIds": [
+        "TI01",
+        "TI02",
+        "TI03",
+        "TI04",
+        "TI05",
+        "TI06",
+        "TI07",
+        "TI08",
+        "TI09",
+        "TI10",
+        "TI11"
+      ],
+      "verified": {
+        "at": "2026-12-04T14:10Z",
+        "summary": "dotnet build && dotnet test --project tests/Presentkort.Tests && dotnet test --project tests/Presentkort.E2E && has-pending-model-changes x5 -> exit=0, build 0 warnings, integration 42/42, E2E 21/21, no pending model changes"
+      },
+      "status": "done",
       "scope": "The plattformsägare adds handlare to the handlarlista (FR11's add, list and duplicate-name rule; removal is S09). A seller with an öppnat mottagarkonto lägger upp an annons (FR3 except the spärr gate, which S09 owns) with the kod encrypted and the duplicate check on the normalized kod (ADR-005). Anyone browses aktiva annonser newest first with the handlare filter and opens an annons without ever seeing the kod (FR5's list, filter, empty state and kod visibility; the automatic removal is S04). The seller sees their own annonser and the kod on their own aktiv annons. The annons page shows no purchase action yet; S05 adds Köp. Starts the plattformsägare area that S08 and S09 extend.",
       "sourceRefs": [
         "docs/specs/mvp-tryggt-kop-och-salj/prd.md#fr11-handlarlista",

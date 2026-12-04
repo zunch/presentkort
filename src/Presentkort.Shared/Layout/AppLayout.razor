@@ -11,7 +11,7 @@
             <a href="@tab.Path" class="@(tab == active ? "active" : null)" aria-current="@(tab == active ? "page" : null)">@tab.Label</a>
         }
     </nav>
-    <span class="appbar-action"></span>
+    <span class="appbar-action"><SectionOutlet SectionName="@PageHeader.ActionSection" /></span>
 </header>
 <TestModeBanner />
 <main class="page">
@@ -37,7 +37,7 @@
         new("Sälj", "/my-listings", "M11 4h2v16h-2zM4 11h16v2H4z", ["/my-listings", "/listings/new"]),
         new("Inkorg", "/inbox", "M3 6h18v12H3zM3 6l9 7 9-7", ["/inbox"]),
         new("Mer", "/more", "M5 11h3v3H5zM10.5 11h3v3h-3zM16 11h3v3h-3z",
-            ["/more", "/login", "/create-account", "/platform-owner", "/access-denied", "/recipient-account"]),
+            ["/more", "/login", "/create-account", "/platform-owner", "/merchants", "/access-denied", "/recipient-account"]),
     ];
 
     /// <summary>The tab whose page gives the longest match on the start of the path, so that /listings/new belongs to the sell tab.</summary>

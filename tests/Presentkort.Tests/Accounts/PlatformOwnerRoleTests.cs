@@ -23,9 +23,9 @@ public sealed class PlatformOwnerRoleTests(PostgresContainer postgres)
             await browser.OpenAsync("/more");
             Assert.Contains(name, browser.Text);
 
-            await browser.OpenAsync(PresentkortApp.PlatformOwnerTestPage);
+            await browser.OpenAsync("/platform-owner");
             Assert.Equal("/access-denied", browser.Url!.AbsolutePath);
-            Assert.DoesNotContain("Plattformsägarens testsida", browser.Text);
+            Assert.DoesNotContain("Plattformsägare – aktiv i den här sessionen", browser.Text);
         }
 
         using var loggedOut = new WebClient(app);
@@ -33,7 +33,7 @@ public sealed class PlatformOwnerRoleTests(PostgresContainer postgres)
         Assert.Equal("/login", loggedOut.Url!.AbsolutePath);
         Assert.Equal("?returnUrl=%2Fplatform-owner%2Fpassword", loggedOut.Url.Query);
 
-        await loggedOut.OpenAsync(PresentkortApp.PlatformOwnerTestPage);
+        await loggedOut.OpenAsync("/platform-owner");
         Assert.Equal("/login", loggedOut.Url!.AbsolutePath);
     }
 }

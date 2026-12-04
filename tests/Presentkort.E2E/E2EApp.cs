@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Sockets;
+using Microsoft.Extensions.DependencyInjection;
 using Presentkort.Tests.TestHost;
 
 namespace Presentkort.E2E;
@@ -26,16 +27,25 @@ public sealed class E2EApp : IAsyncDisposable
 
     /// <summary>
     /// Starts the app with the poller every second, so that the payment provider simulator's messages travel over HTTP
-    /// to the app's own webhook while a test waits for the page.
+    /// to the app's own webhook while a test waits for the page. A test's <paramref name="settings"/> are added to the
+    /// environment's, and its <paramref name="services"/> replace the app's, such as a fixed clock.
     /// </summary>
-    public static async Task<E2EApp> StartAsync(PostgresContainer postgres, BrowserFixture browser)
+    public static async Task<E2EApp> StartAsync(
+        PostgresContainer postgres, BrowserFixture browser,
+        IReadOnlyDictionary<string, string?>? settings = null, Action<IServiceCollection>? services = null)
     {
         var port = FreePort();
-        var app = new PresentkortApp(await postgres.NewDatabaseAsync(), new Dictionary<string, string?>
+        var environment = new Dictionary<string, string?>
         {
             ["PaymentProviderSimulator:WebhookUrl"] = $"http://localhost:{port}/payment-provider/webhook",
             ["Settings:PollerInterval"] = "00:00:01",
-        })
+        };
+        foreach (var (key, value) in settings ?? new Dictionary<string, string?>())
+        {
+            environment[key] = value;
+        }
+
+        var app = new PresentkortApp(await postgres.NewDatabaseAsync(), environment, services)
         {
             InMemoryWebhook = false,
         };

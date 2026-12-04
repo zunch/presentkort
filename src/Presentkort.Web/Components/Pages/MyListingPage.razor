@@ -1,0 +1,59 @@
+@page "/my-listings/{Id:guid}"
+@attribute [Authorize]
+@inject IAccounts Accounts
+@inject IListings Listings
+@inject NavigationManager Navigation
+
+@* The seller's own listing; the code shows only here, and only while the listing is active. Ändra and Ta bort come
+   with story S04, the sold variant with story S05. *@
+
+<PageHeader Title="Min annons" Back="/my-listings" />
+
+@if (_listing is not null)
+{
+    <span class="badge" data-testid="status">@StatusLabel(_listing.Status)</span>
+    <section class="box card spaced" aria-label="Presentkort">
+        <div class="card-head">
+            <span class="avatar" aria-hidden="true">@MerchantAvatar.Initials(_listing.MerchantName)</span>
+            <span class="name" data-testid="merchant">@_listing.MerchantName</span>
+        </div>
+        <div class="price big" data-testid="price">@SwedishFormat.Kronor(_listing.Price)</div>
+    </section>
+    <section class="box">
+        <div class="kv"><span class="k">Saldo</span><span class="v" data-testid="balance">@SwedishFormat.Kronor(_listing.Balance)</span></div>
+        <div class="kv"><span class="k">Giltighetsdatum</span><span class="v" data-testid="valid-until">@SwedishFormat.Date(_listing.ValidUntil)</span></div>
+        @if (_listing.Status == ListingStatus.Active)
+        {
+            <div class="kv"><span class="k">Kod</span><span class="v code" data-testid="code">@_listing.Code</span></div>
+        }
+        <div class="kv"><span class="k">Upplagd</span><span class="v">@SwedishFormat.Date(_listing.CreatedAt)</span></div>
+    </section>
+}
+
+@code {
+    [CascadingParameter] private HttpContext HttpContext { get; set; } = default!;
+
+    [Parameter] public Guid Id { get; set; }
+
+    private MyListing? _listing;
+
+    /// <summary>Another account's listing is not found, so that its existence is not shown either.</summary>
+    protected override async Task OnInitializedAsync()
+    {
+        var ct = HttpContext.RequestAborted;
+        var account = await Accounts.GetCurrentAccountAsync(HttpContext.User, ct);
+        _listing = account is null ? null : await Listings.GetMyListingAsync(account.Id, Id, ct);
+        if (_listing is null)
+        {
+            Navigation.NotFound();
+        }
+    }
+
+    private static string StatusLabel(ListingStatus status) => status switch
+    {
+        ListingStatus.Active => "Aktiv",
+        ListingStatus.Reserved => "Reserverad",
+        ListingStatus.Sold => "Såld",
+        _ => "Borttagen",
+    };
+}

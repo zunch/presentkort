@@ -26,10 +26,12 @@ public sealed class PlatformOwnerTests(PostgresContainer postgres, BrowserFixtur
         await OpenPasswordPageAsync(page);
         await page.GetByLabel("Plattformsägarlösenord").FillAsync(PresentkortApp.PlatformOwnerPassword);
         await page.GetByRole(AriaRole.Button, new() { Name = "Fortsätt som plattformsägare" }).ClickAsync();
-        await Expect(page).ToHaveURLAsync($"{e2e.Url}/more");
-        await Expect(page.GetByRole(AriaRole.Link, new() { Name = "Plattformsägare (aktiv)" })).ToBeVisibleAsync();
-        await page.GotoAsync(PresentkortApp.PlatformOwnerTestPage);
-        await Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Plattformsägarens testsida" })).ToBeVisibleAsync();
+        await Expect(page).ToHaveURLAsync($"{e2e.Url}/platform-owner");
+        await Expect(page.GetByText("Plattformsägare – aktiv i den här sessionen")).ToBeVisibleAsync();
+        await page.GotoAsync("/more");
+        await page.GetByRole(AriaRole.Link, new() { Name = "Plattformsägare (aktiv)" }).ClickAsync();
+        await Expect(page).ToHaveURLAsync($"{e2e.Url}/platform-owner");
+        await Expect(page.GetByText("Plattformsägare – aktiv i den här sessionen")).ToBeVisibleAsync();
 
         // The role lasts only for the session.
         await LoginSteps.LogOutAsync(page);
@@ -49,8 +51,8 @@ public sealed class PlatformOwnerTests(PostgresContainer postgres, BrowserFixtur
     {
         await page.GotoAsync("/more");
         await Expect(page.GetByText("Plattformsägare (aktiv)")).ToHaveCountAsync(0);
-        await page.GotoAsync(PresentkortApp.PlatformOwnerTestPage);
+        await page.GotoAsync("/platform-owner");
         await Expect(page).ToHaveURLAsync(new Regex($"^{e2e.Url}/access-denied([?]|$)"));
-        await Expect(page.GetByText("Plattformsägarens testsida")).ToHaveCountAsync(0);
+        await Expect(page.GetByText("Plattformsägare – aktiv i den här sessionen")).ToHaveCountAsync(0);
     }
 }
