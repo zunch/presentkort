@@ -145,9 +145,20 @@
       "dependsOn": [
         "S01"
       ],
-      "status": "pending",
       "fis": "s02-mottagarkonto-via-betalsimulatorn.md",
-      "completedTaskIds": [],
+      "completedTaskIds": [
+        "TI01",
+        "TI02",
+        "TI03",
+        "TI04",
+        "TI05",
+        "TI06",
+        "TI07",
+        "TI08",
+        "TI09",
+        "TI10",
+        "TI11"
+      ],
       "scope": "The seller applies for a mottagarkonto in the betalleverantör's simulator (bankkonto, outcome öppnat, nekat or avbryt) and sees its status: FR2 except the spärr gate, which S09 owns. Builds the betalsimulator module with its besked queue, the deadline poller that delivers queued besked over HTTP to the app's webhook, the betalleverantör's skyddslager with idempotent handling and the stale-ansökan rule, the simulator's besked list with Skicka igen, and Konton's mottagarkonto status with the 'får lägga upp' query. Owns the seams 'betalleverantörens skyddslager och besked' and 'tidsgränser i en gemensam poller'.",
       "sourceRefs": [
         "docs/specs/mvp-tryggt-kop-och-salj/prd.md#fr2-ansökan-om-mottagarkonto",
@@ -162,7 +173,12 @@
         "docs/wireframes/mvp-tryggt-kop-och-salj/betalsimulator-besked.html",
         "docs/wireframes/mvp-tryggt-kop-och-salj/mer.html"
       ],
-      "sequencing": "Before annonser: lägga upp requires an öppnat mottagarkonto, and the payment simulator and poller it builds carry every later money flow."
+      "sequencing": "Before annonser: lägga upp requires an öppnat mottagarkonto, and the payment simulator and poller it builds carry every later money flow.",
+      "verified": {
+        "at": "2026-12-04T13:40Z",
+        "summary": "dotnet build && dotnet test --project tests/Presentkort.Tests && dotnet test --project tests/Presentkort.E2E && has-pending-model-changes x4 -> exit=0, build 0 warnings, integration 24/24, E2E 15/15, no pending model changes"
+      },
+      "status": "done"
     },
     {
       "id": "S03",

@@ -8,6 +8,8 @@ internal static class Paths
     public const string PlatformOwnerPassword = "/platform-owner/password";
     public const string PlatformOwner = "/platform-owner";
     public const string AccessDenied = "/access-denied";
+    public const string RecipientAccount = "/recipient-account";
+    public const string PaymentProviderMessages = "/simulator/payment-provider/messages";
     public const string BankIdReturn = "/accounts/bankid/return";
     public const string ReturnUrlParameter = "returnUrl";
     private const string Home = "/";

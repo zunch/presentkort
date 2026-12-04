@@ -9,5 +9,6 @@ internal static class ModulePages
     [
         typeof(Presentkort.Accounts.AccountsModule).Assembly,
         typeof(Presentkort.Simulators.BankId.BankIdSimulatorModule).Assembly,
+        typeof(Presentkort.Simulators.PaymentProvider.PaymentProviderSimulatorModule).Assembly,
     ];
 }

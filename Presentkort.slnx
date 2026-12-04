@@ -4,6 +4,7 @@
     <Project Path="src/Presentkort.Deals/Presentkort.Deals.csproj" />
     <Project Path="src/Presentkort.Listings/Presentkort.Listings.csproj" />
     <Project Path="src/Presentkort.Notifications/Presentkort.Notifications.csproj" />
+    <Project Path="src/Presentkort.PaymentProvider/Presentkort.PaymentProvider.csproj" />
     <Project Path="src/Presentkort.Shared/Presentkort.Shared.csproj" />
     <Project Path="src/Presentkort.Simulators.BankId/Presentkort.Simulators.BankId.csproj" />
     <Project Path="src/Presentkort.Simulators.Email/Presentkort.Simulators.Email.csproj" />

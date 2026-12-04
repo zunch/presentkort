@@ -196,6 +196,11 @@ ASSUMPTION: The HMAC input is the handlare's id and the normalized kod, so a han
   - **SATISFIES**: S01
 
 
+## Discovered Requirements
+
+- **Gate and placeholder from story S02** – The placeholder at `/listings/new` is `src/Presentkort.Web/Components/Pages/NewListingPage.razor`, whose GET gate asks `IAccounts.MayPublishAsync` and sends a logged-out visitor to Logga in and a konto without öppnat mottagarkonto to `/recipient-account`. Mottagarkonto's back arrow and active tab point to Mer because Mina annonser did not exist yet. Rationale: the FIS was written before story S02 placed them. Interpretation: replace the placeholder in place or move it with its gate; repointing Mottagarkonto's back arrow to `/my-listings` per the wireframe is optional. Traced from: S02/TI08. Date: 2026-12-04.
+
+
 ## Implementation Observations
 
 #### Notes

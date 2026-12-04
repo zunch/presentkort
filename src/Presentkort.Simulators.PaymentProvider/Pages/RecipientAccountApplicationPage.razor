@@ -1,0 +1,103 @@
+@page "/simulator/payment-provider/recipient-account"
+@layout SimulatorLayout
+@attribute [AvailableWithoutEmail]
+@inject PaymentProviderSimulator Simulator
+@inject NavigationManager Navigation
+
+<PageTitle>Simulator: Betalleverantör – Presentkort</PageTitle>
+
+<h1 class="heading">Ansökan om mottagarkonto</h1>
+
+@if (_application is null)
+{
+    <section class="box">
+        <p>Ansökan finns inte.</p>
+    </section>
+}
+else if (_application.Outcome is not null)
+{
+    <section class="box">
+        <p>Ansökan är redan avslutad. Beskedet har skickats till plattformen.</p>
+        <a class="btn" href="@_application.ReturnUrl">Tillbaka till plattformen</a>
+    </section>
+}
+else
+{
+    <form method="post" @formname="recipient-account-application" @onsubmit="CompleteAsync" novalidate>
+        <AntiforgeryToken />
+        <section class="box">
+            <div class="applicant">
+                <span class="avatar" aria-hidden="true">@Initials(_application.ApplicantName)</span>
+                <strong data-testid="applicant">Sökande: @_application.ApplicantName</strong>
+            </div>
+            <p class="muted">Namnet kommer från plattformen (verifierat med BankID) och kan inte ändras här.</p>
+        </section>
+
+        <section class="box">
+            <div class="field">
+                <label for="bank-account">Bankkonto (clearingnummer och kontonummer)</label>
+                <input id="bank-account" name="BankAccount" value="@BankAccount" placeholder="8327-9, 123 456 789-0" autocomplete="off"
+                       aria-invalid="@(_invalidBankAccount ? "true" : null)" />
+                @if (_invalidBankAccount)
+                {
+                    <div class="error" role="alert">@PaymentProvider.BankAccount.ErrorMessage</div>
+                }
+            </div>
+            <p class="muted">Bankkontot stannar hos betalleverantören. Plattformen får aldrig se kontonumret, bara om mottagarkontot öppnades.</p>
+        </section>
+
+        <section class="box">
+            <h2>Välj utfall (testare)</h2>
+            <p class="muted">Testaren väljer vilket besked den simulerade betalleverantören ger.</p>
+            <button class="btn big" name="Outcome" value="@nameof(RecipientAccountApplicationOutcome.Opened)">Öppnat</button>
+            <button class="btn big secondary" name="Outcome" value="@nameof(RecipientAccountApplicationOutcome.Denied)">Nekat</button>
+            <button class="btn big secondary" name="Outcome" value="@nameof(RecipientAccountApplicationOutcome.Cancelled)">Avbryt ansökan</button>
+            <p class="muted">Beskedet skickas till plattformen i efterhand och kan komma flera gånger.</p>
+        </section>
+    </form>
+}
+
+@code {
+    [CascadingParameter] private HttpContext HttpContext { get; set; } = default!;
+
+    [SupplyParameterFromQuery(Name = "application")] private string? Reference { get; set; }
+
+    [SupplyParameterFromForm] private string? BankAccount { get; set; }
+    [SupplyParameterFromForm] private string? Outcome { get; set; }
+
+    private RecipientAccountApplication? _application;
+    private bool _invalidBankAccount;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (Guid.TryParse(Reference, out var reference))
+        {
+            _application = await Simulator.FindApplicationAsync(reference, HttpContext.RequestAborted);
+        }
+    }
+
+    private async Task CompleteAsync()
+    {
+        if (_application is not { Outcome: null } || !Enum.TryParse<RecipientAccountApplicationOutcome>(Outcome, out var outcome))
+        {
+            return;
+        }
+
+        string? bankAccount = null;
+        if (outcome != RecipientAccountApplicationOutcome.Cancelled)
+        {
+            bankAccount = PaymentProvider.BankAccount.Parse(BankAccount);
+            if (bankAccount is null)
+            {
+                _invalidBankAccount = true;
+                return;
+            }
+        }
+
+        await Simulator.CompleteApplicationAsync(_application.Reference, outcome, bankAccount, HttpContext.RequestAborted);
+        Navigation.NavigateTo(_application.ReturnUrl);
+    }
+
+    private static string Initials(string name) =>
+        string.Concat(name.Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(2).Select(part => char.ToUpperInvariant(part[0])));
+}

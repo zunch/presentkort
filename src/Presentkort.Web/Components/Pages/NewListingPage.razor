@@ -1,0 +1,32 @@
+@page "/listings/new"
+@attribute [Authorize]
+@using Presentkort.Accounts
+@inject IAccounts Accounts
+@inject NavigationManager Navigation
+
+<PageHeader Title="Lägg upp annons" />
+
+@if (_mayPublish)
+{
+    <section class="box">
+        <h1 class="heading">Lägg upp annons</h1>
+        <p class="muted">Formuläret för att lägga upp en annons kommer här.</p>
+    </section>
+}
+
+@code {
+    [CascadingParameter] private HttpContext HttpContext { get; set; } = default!;
+
+    private bool _mayPublish;
+
+    /// <summary>Publishing requires an opened recipient account: without one the seller is sent to apply for it.</summary>
+    protected override async Task OnInitializedAsync()
+    {
+        var account = await Accounts.GetCurrentAccountAsync(HttpContext.User, HttpContext.RequestAborted);
+        _mayPublish = account is not null && await Accounts.MayPublishAsync(account.Id, HttpContext.RequestAborted);
+        if (!_mayPublish)
+        {
+            Navigation.NavigateTo(account is null ? "/login" : "/recipient-account");
+        }
+    }
+}

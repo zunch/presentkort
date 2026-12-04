@@ -1,0 +1,94 @@
+@page "/simulator/payment-provider/messages"
+@layout SimulatorLayout
+@attribute [Authorize]
+@attribute [AvailableWithoutEmail]
+@inject PaymentProviderSimulator Simulator
+@inject NavigationManager Navigation
+
+<PageTitle>Besked till plattformen – Simulator: Betalleverantör – Presentkort</PageTitle>
+
+<a class="backlink" href="/more">← Tillbaka till appen</a>
+<h1 class="heading">Besked till plattformen</h1>
+<p class="muted">Alla besked som simulatorn har skickat till plattformen, senaste först.</p>
+
+<nav class="chips" aria-label="Filtrera besked">
+    @foreach (var (label, value) in Filters)
+    {
+        <a class="chip @(value == _filter ? "active" : null)" href="@FilterUrl(value)" aria-current="@(value == _filter ? "page" : null)">@label</a>
+    }
+</nav>
+
+@if (_messages.Count == 0)
+{
+    <section class="box">
+        <p class="muted">Inga besked.</p>
+    </section>
+}
+else
+{
+    <form class="box" method="post" @formname="send-again" @onsubmit="SendAgainAsync">
+        <AntiforgeryToken />
+        <table class="messages">
+            <thead>
+                <tr><th>Typ</th><th>Referens</th><th>Skapat</th><th>Skickat</th><th>Status</th><th></th></tr>
+            </thead>
+            <tbody>
+                @foreach (var message in _messages)
+                {
+                    <tr data-testid="message">
+                        <td class="type" data-label="Typ">@message.Type.DisplayName()</td>
+                        <td class="reference" data-label="Referens">@message.Reference</td>
+                        <td class="nowrap" data-label="Skapat">@TimeZoneInfo.ConvertTime(message.CreatedAt, SwedishTime).ToString("yyyy-MM-dd HH:mm")</td>
+                        <td class="nowrap" data-label="Skickat" data-testid="delivery-count">@(message.DeliveryCount == 1 ? "1 gång" : $"{message.DeliveryCount} gånger")</td>
+                        <td data-label="Status"><span class="badge" data-testid="status">@(message.Status == ProviderMessageStatus.Delivered ? "Levererat" : "Köat")</span></td>
+                        <td class="act"><button class="btn secondary" name="MessageId" value="@message.Id">Skicka igen</button></td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </form>
+}
+
+<p class="muted">"Skicka igen" skickar exakt samma besked en gång till. Plattformen ska behandla samma besked som ett enda besked.</p>
+<p class="muted">"Köat" betyder att plattformen inte har tagit emot beskedet än; simulatorn försöker igen automatiskt.</p>
+
+@code {
+    private static readonly TimeZoneInfo SwedishTime = TimeZoneInfo.FindSystemTimeZoneById("Europe/Stockholm");
+
+    private static readonly (string Label, ProviderMessageCategory? Value)[] Filters =
+    [
+        ("Alla", null),
+        ("Betalning", ProviderMessageCategory.Payment),
+        ("Mottagarkonto", ProviderMessageCategory.RecipientAccount),
+        ("Utbetalning", ProviderMessageCategory.Payout),
+        ("Återbetalning", ProviderMessageCategory.Refund),
+    ];
+
+    [CascadingParameter] private HttpContext HttpContext { get; set; } = default!;
+
+    [SupplyParameterFromQuery(Name = "filter")] private string? FilterParameter { get; set; }
+
+    [SupplyParameterFromForm(FormName = "send-again")] private Guid? MessageId { get; set; }
+
+    private ProviderMessageCategory? _filter;
+    private IReadOnlyList<ProviderMessage> _messages = [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        _filter = Enum.TryParse<ProviderMessageCategory>(FilterParameter, out var filter) ? filter : null;
+        _messages = await Simulator.ListMessagesAsync(_filter, HttpContext.RequestAborted);
+    }
+
+    private async Task SendAgainAsync()
+    {
+        if (MessageId is { } id)
+        {
+            await Simulator.SendAgainAsync(id, HttpContext.RequestAborted);
+        }
+
+        Navigation.NavigateTo(FilterUrl(_filter));
+    }
+
+    private static string FilterUrl(ProviderMessageCategory? filter) =>
+        filter is null ? PaymentProviderSimulator.MessagesPagePath : $"{PaymentProviderSimulator.MessagesPagePath}?filter={filter}";
+}

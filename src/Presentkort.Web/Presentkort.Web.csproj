@@ -17,6 +17,7 @@
     <ProjectReference Include="../Presentkort.Notifications/Presentkort.Notifications.csproj" />
     <ProjectReference Include="../Presentkort.Simulators.BankId/Presentkort.Simulators.BankId.csproj" />
     <ProjectReference Include="../Presentkort.Simulators.PaymentProvider/Presentkort.Simulators.PaymentProvider.csproj" />
+    <ProjectReference Include="../Presentkort.PaymentProvider/Presentkort.PaymentProvider.csproj" />
     <ProjectReference Include="../Presentkort.Simulators.Email/Presentkort.Simulators.Email.csproj" />
   </ItemGroup>
 

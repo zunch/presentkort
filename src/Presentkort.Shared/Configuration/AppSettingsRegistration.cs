@@ -25,6 +25,7 @@ internal sealed class AppSettingsValidation(IConfiguration configuration) : IVal
     private const string ComplaintPeriod = AppSettings.Section + ":" + nameof(AppSettings.ComplaintPeriod);
     private const string ReminderLeadTime = AppSettings.Section + ":" + nameof(AppSettings.ReminderLeadTime);
     private const string ReservationTimeout = AppSettings.Section + ":" + nameof(AppSettings.ReservationTimeout);
+    private const string PollerInterval = AppSettings.Section + ":" + nameof(AppSettings.PollerInterval);
 
     public ValidateOptionsResult Validate(string? name, AppSettings options)
     {
@@ -33,6 +34,7 @@ internal sealed class AppSettingsValidation(IConfiguration configuration) : IVal
         RequirePositive(ComplaintPeriod, options.ComplaintPeriod, required: true, failures);
         RequirePositive(ReminderLeadTime, options.ReminderLeadTime, required: true, failures);
         RequirePositive(ReservationTimeout, options.ReservationTimeout, required: false, failures);
+        RequirePositive(PollerInterval, options.PollerInterval, required: false, failures);
 
         if (failures.Count == 0 && options.ReminderLeadTime >= options.ComplaintPeriod)
         {

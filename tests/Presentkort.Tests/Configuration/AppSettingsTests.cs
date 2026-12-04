@@ -43,6 +43,9 @@ public sealed class AppSettingsTests(PostgresContainer postgres)
         { "Settings:ReminderLeadTime", null, ["Settings:ReminderLeadTime is missing"] },
         { "PlatformOwner:Password", null, ["PlatformOwner:Password is missing"] },
         { "ConnectionStrings:Presentkort", null, ["ConnectionStrings:Presentkort is missing"] },
+        { "PaymentProviderSimulator:WebhookUrl", null, ["PaymentProviderSimulator:WebhookUrl is missing"] },
+        { "PaymentProviderSimulator:WebhookUrl", "/payment-provider/webhook", ["PaymentProviderSimulator:WebhookUrl is missing"] },
+        { "Settings:PollerInterval", "00:00:00", ["Settings:PollerInterval must be longer than zero"] },
     };
 
     [Theory]

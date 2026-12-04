@@ -1,0 +1,88 @@
+@page "/recipient-account"
+@attribute [Authorize]
+@using Presentkort.Accounts
+@using Presentkort.PaymentProvider
+@inject IAccounts Accounts
+@inject IPaymentProvider PaymentProvider
+@inject NavigationManager Navigation
+
+<PageHeader Title="Mottagarkonto" Back="/more" />
+
+@* Always rendered, so that a submit reaches ApplyAsync even when the status changed after the page was shown. *@
+<form id="apply" method="post" @formname="apply" @onsubmit="ApplyAsync">
+    <AntiforgeryToken />
+</form>
+
+@switch (_recipientAccount?.Status)
+{
+    case RecipientAccountStatus.None:
+        <section class="box">
+            <h1 class="heading">Skaffa ett mottagarkonto</h1>
+            <p>För att få betalt behöver du ett mottagarkonto hos betalleverantören. Där anger du ditt bankkonto; plattformen sparar det aldrig.</p>
+            <button class="btn" type="submit" form="apply">Ansök hos betalleverantören</button>
+        </section>
+        break;
+    case RecipientAccountStatus.Applied:
+        <section class="box" data-reload-after="2000">
+            <span class="badge">Ansökan pågår</span>
+            <h1 class="heading spaced">Mottagarkonto</h1>
+            <p>Betalleverantören behandlar din ansökan.</p>
+            <p class="muted">Sidan uppdateras när beskedet kommer.</p>
+            @if (_applicationUrl is not null)
+            {
+                <a class="btn secondary" href="@_applicationUrl">Fortsätt hos betalleverantören</a>
+            }
+        </section>
+        break;
+    case RecipientAccountStatus.Denied:
+        <section class="box">
+            <h1 class="heading">Mottagarkonto</h1>
+            <div class="notice" role="status">Betalleverantören nekade mottagarkontot.</div>
+            <button class="btn" type="submit" form="apply">Ansök igen</button>
+        </section>
+        break;
+    case RecipientAccountStatus.Opened:
+        <section class="box">
+            <h1 class="heading">Mottagarkontot är öppnat</h1>
+            <a class="btn" href="/listings/new">Lägg upp annons</a>
+        </section>
+        break;
+}
+
+@code {
+    [CascadingParameter] private HttpContext HttpContext { get; set; } = default!;
+
+    private CurrentAccount? _account;
+    private RecipientAccount? _recipientAccount;
+    private string? _applicationUrl;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var ct = HttpContext.RequestAborted;
+        _account = await Accounts.GetCurrentAccountAsync(HttpContext.User, ct);
+        if (_account is null)
+        {
+            Navigation.NavigateTo("/login");
+            return;
+        }
+
+        _recipientAccount = await Accounts.GetRecipientAccountAsync(_account.Id, ct);
+        if (_recipientAccount is { Status: RecipientAccountStatus.Applied, ProviderReference: { } reference })
+        {
+            _applicationUrl = await PaymentProvider.GetRecipientAccountApplicationUrlAsync(reference, ct);
+        }
+    }
+
+    /// <summary>A new application is started only without a recipient account or after a denied one.</summary>
+    private async Task ApplyAsync()
+    {
+        if (_account is null || _recipientAccount?.Status is not (RecipientAccountStatus.None or RecipientAccountStatus.Denied))
+        {
+            Navigation.NavigateTo("/recipient-account");
+            return;
+        }
+
+        var url = await PaymentProvider.StartRecipientAccountApplicationAsync(_account.Id, _account.Name, "/recipient-account", HttpContext.RequestAborted);
+        Navigation.NavigateTo(url);
+    }
+}

@@ -170,6 +170,12 @@ ASSUMPTION: The simulator confirms every utbetalning automatically through its q
   - **SATISFIES**: S01
 
 
+## Discovered Requirements
+
+- **Poller API from story S02** – A module registers a deadline handler with `services.AddPollerHandler<THandler>()` (`Presentkort.Shared.Polling`); the handler implements `IPollerHandler.RunAsync(DateTimeOffset now, CancellationToken ct)`, receives the pass's now from the injected `TimeProvider` and claims each row in its own unit of work. Integration tests run a pass with `app.RunPollerPassAsync()` (`tests/Presentkort.Tests/TestHost/PaymentProviderSteps.cs`); `PresentkortApp` sets `Settings:PollerInterval` to one hour, so a test that needs passes in real time sets it itself, and the E2E host runs it every second. Rationale: the FIS was written before story S02 named the seam. Interpretation: use these names; the shared decision "Tidsgränser i en gemensam poller" is unchanged. Traced from: S02/TI01. Date: 2026-12-04.
+- **Besked types in the skyddslager and simulator from story S02** – The webhook (`src/Presentkort.PaymentProvider/ProviderMessageWebhook.cs`) rejects a besked type it does not know with 400, so each new besked type is added both to its parser and to the simulator's `ProviderMessageType` with its wire name, display name and list category (`Payment`, `Payout`, `Refund` filter chips already exist). Deduplication on besked-id (`payment_provider_processed_message`) and the unit of work around the module call are in place. In integration tests the simulator's webhook calls go to the test server and can be failed or delayed through `PresentkortApp.Webhook`. Rationale: the FIS was written before story S02 chose to reject unknown types. Interpretation: extend the existing classes rather than add a second endpoint. Traced from: S02/TI04. Date: 2026-12-04.
+
+
 ## Implementation Observations
 
 #### Notes

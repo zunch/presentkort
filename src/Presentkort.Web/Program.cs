@@ -1,7 +1,10 @@
 using Presentkort.Accounts;
+using Presentkort.PaymentProvider;
 using Presentkort.Shared.Configuration;
 using Presentkort.Shared.Persistence;
+using Presentkort.Shared.Polling;
 using Presentkort.Simulators.BankId;
+using Presentkort.Simulators.PaymentProvider;
 using Presentkort.Web;
 using Presentkort.Web.Components;
 
@@ -11,8 +14,11 @@ builder.Services.AddRazorComponents();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddAppSettings();
 builder.Services.AddPresentkortPersistence();
+builder.Services.AddPoller();
 builder.Services.AddAccounts();
+builder.Services.AddPaymentProvider();
 builder.Services.AddBankIdSimulator();
+builder.Services.AddPaymentProviderSimulator();
 
 var app = builder.Build();
 
@@ -32,6 +38,7 @@ app.UseAntiforgery();
 
 app.MapStaticAssets();
 app.MapAccounts();
+app.MapPaymentProvider();
 app.MapRazorComponents<App>()
     .AddAdditionalAssemblies(ModulePages.Assemblies);
 

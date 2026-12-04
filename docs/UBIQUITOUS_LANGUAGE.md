@@ -60,6 +60,9 @@ Fokus: Presentkort MVP. Klustren följer de avgränsade kontexterna i `docs/DOMA
 |------|-----------|-----------|-------------------|-----------------|
 | Betalleverantör (new) | `PaymentProvider` | Extern marknadsplatslösning som håller kvar betalningen och genomför utbetalning och återbetalning. Simulerad i MVP:n bakom ett skyddslager (ACL). | PSP (i domäntext) | Betalleverantör (extern) |
 | Mottagarkonto (new) | `RecipientAccount` | Säljarens konto hos betalleverantören som tar emot utbetalningen. Säljaren ansöker om det, och betalleverantören öppnar eller nekar det. | utbetalningskonto | Betalleverantör (extern) |
+| Ansökan om mottagarkonto (new) | `RecipientAccountApplication` | Säljarens ansökan hos betalleverantören med status ansökt (`Applied`), öppnat (`Opened`), nekat (`Denied`) eller avbruten (`Cancelled`); den senaste är kontots mottagarkonto. | | Konton |
+| Besked (new) | `ProviderMessage` | Betalleverantörens meddelande till plattformen i efterhand, med unikt besked-id och referens; kan komma flera gånger. | händelse, callback | Betalleverantör (extern) |
+| Bankkonto (new) | `BankAccount` | Säljarens bankkonto, som anges och stannar hos betalleverantören och aldrig lagras av plattformen. | kontonummer | Betalleverantör (extern) |
 
 ## Overloaded Terms
 
