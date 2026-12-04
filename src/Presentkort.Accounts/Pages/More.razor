@@ -18,6 +18,15 @@ else
         </div>
     </section>
 
+    <div class="section-label">Konto</div>
+    <nav class="box menu" aria-label="Konto">
+        <a class="row" href="@Paths.RecipientAccount">
+            <span class="grow">Mottagarkonto</span>
+            <span class="badge" data-testid="recipient-account-status">@StatusLabel(_recipientAccount!.Status)</span>
+            <span class="chev" aria-hidden="true">›</span>
+        </a>
+    </nav>
+
     <div class="section-label">Plattformsägare</div>
     <nav class="box menu" aria-label="Plattformsägare">
         @if (_account.HasPlatformOwnerRole)
@@ -34,6 +43,14 @@ else
                 <span class="chev" aria-hidden="true">›</span>
             </a>
         }
+    </nav>
+
+    <div class="section-label">Testverktyg</div>
+    <nav class="box menu" aria-label="Testverktyg">
+        <a class="row" href="@Paths.PaymentProviderMessages">
+            <span class="grow">Simulator: besked från betalleverantören</span>
+            <span class="chev" aria-hidden="true">›</span>
+        </a>
     </nav>
 
     <section class="box">
@@ -53,9 +70,24 @@ else
     [CascadingParameter] private HttpContext HttpContext { get; set; } = default!;
 
     private CurrentAccount? _account;
+    private RecipientAccount? _recipientAccount;
 
-    protected override async Task OnInitializedAsync() =>
+    protected override async Task OnInitializedAsync()
+    {
         _account = await Accounts.GetCurrentAccountAsync(HttpContext.User, HttpContext.RequestAborted);
+        if (_account is not null)
+        {
+            _recipientAccount = await Accounts.GetRecipientAccountAsync(_account.Id, HttpContext.RequestAborted);
+        }
+    }
+
+    private static string StatusLabel(RecipientAccountStatus status) => status switch
+    {
+        RecipientAccountStatus.Applied => "Väntar",
+        RecipientAccountStatus.Opened => "Öppnat",
+        RecipientAccountStatus.Denied => "Nekat",
+        _ => "Ej öppnat",
+    };
 
     private async Task LogOutAsync()
     {

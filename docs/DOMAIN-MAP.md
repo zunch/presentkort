@@ -61,6 +61,7 @@
 |----------|------------|---------|---------|-------|
 | Annonser | Affär | | Customer/Supplier | Reservera annons och lämna ut kod. Koden lämnas bara ut till Affär och bara när köparens betalning hålls kvar. Annonser lämnar aldrig ut koden direkt. |
 | Betalleverantör | Affär | | Anticorruption Layer | Simulerad i MVP:n. Simulatorn efterliknar en marknadsplatslösning (kvarhållen betalning, utbetalning, återbetalning, asynkrona besked som kan komma flera gånger), så Affär hanterar besked idempotent. Signaturkontroll av webhooks krävs när en riktig leverantör kopplas in. |
+| Betalleverantör | Konton | | Anticorruption Layer | Simulerad i MVP:n. Skyddslagret (modulen `Presentkort.PaymentProvider`, ADR-010) startar ansökan om mottagarkonto och översätter besked om mottagarkontot till Kontons publika funktioner, idempotent på besked-id och bara för den senaste ansökan. |
 | BankID-leverantör | Konton | | Anticorruption Layer | Simulerad i MVP:n. Tunt lager: identitet och personnummer. |
 | Konton | Annonser, Affär | | Open Host Service | Identitets-API i processen: inloggad användare och spärrstatus. Plattformsägaren spärrar manuellt i Konton. |
 | ~~Affär~~ | ~~Reklamation~~ | synkront anrop: öppna reklamation | – | Upphörde 2026-12-03: Reklamation uppgick i Affär. Att öppna reklamation, besluta och påbörja utbetalning sker nu i samma transaktion i Affär. |

@@ -64,7 +64,7 @@ Run from the project root. The SDK is pinned to .NET 10 in `global.json`, which 
 | Tier / row | Command |
 |------------|---------|
 | **fast** – integration suite (xUnit, Testcontainers, `WebApplicationFactory`) | `dotnet test --project tests/Presentkort.Tests` |
-| **full** – build, both suites and the migration check | `dotnet build && dotnet test --project tests/Presentkort.Tests && dotnet test --project tests/Presentkort.E2E && dotnet ef migrations has-pending-model-changes --project src/Presentkort.Accounts --startup-project src/Presentkort.Web && dotnet ef migrations has-pending-model-changes --project src/Presentkort.Simulators.BankId --startup-project src/Presentkort.Web` |
+| **full** – build, both suites and the migration check | `dotnet build && dotnet test --project tests/Presentkort.Tests && dotnet test --project tests/Presentkort.E2E && dotnet ef migrations has-pending-model-changes --project src/Presentkort.Accounts --startup-project src/Presentkort.Web && dotnet ef migrations has-pending-model-changes --project src/Presentkort.Simulators.BankId --startup-project src/Presentkort.Web && dotnet ef migrations has-pending-model-changes --project src/Presentkort.Simulators.PaymentProvider --startup-project src/Presentkort.Web && dotnet ef migrations has-pending-model-changes --project src/Presentkort.PaymentProvider --startup-project src/Presentkort.Web` |
 | E2E suite (Playwright at 360 px, app on Kestrel) | `dotnet test --project tests/Presentkort.E2E` |
 | **run one test**, integration suite | `dotnet test --project tests/Presentkort.Tests -- --filter-method "*.{file}.{test}"` |
 | **run one test**, E2E suite | `dotnet test --project tests/Presentkort.E2E -- --filter-method "*.{file}.{test}"` |

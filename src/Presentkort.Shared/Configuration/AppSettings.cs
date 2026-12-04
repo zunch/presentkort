@@ -16,4 +16,7 @@ public sealed class AppSettings
 
     /// <summary>How long a reservation holds the listing; 15 minutes unless the environment says otherwise.</summary>
     public TimeSpan ReservationTimeout { get; set; } = TimeSpan.FromMinutes(15);
+
+    /// <summary>How long the poller waits between its passes; 15 seconds unless the environment says otherwise.</summary>
+    public TimeSpan PollerInterval { get; set; } = TimeSpan.FromSeconds(15);
 }

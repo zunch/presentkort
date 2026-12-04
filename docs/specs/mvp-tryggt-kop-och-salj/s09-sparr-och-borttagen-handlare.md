@@ -168,6 +168,11 @@ ASSUMPTION: A reserverad annons's end state is decided from the state at release
   - **SATISFIES**: S04
 
 
+## Discovered Requirements
+
+- **Mottagarkonto seams from story S02** – The ansökan starts in `RecipientAccountPage.ApplyAsync` (`src/Presentkort.Web/Components/Pages/RecipientAccountPage.razor`), which allows it only without mottagarkonto or after a nekat one, through `IPaymentProvider.StartRecipientAccountApplicationAsync`; "får lägga upp" is `IAccounts.MayPublishAsync` (öppnat mottagarkonto). Rationale: the FIS was written before story S02 named them. Interpretation: add the spärr refusal to these two places. Traced from: S02/TI07. Date: 2026-12-04.
+
+
 ## Implementation Observations
 
 #### Notes

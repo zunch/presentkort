@@ -24,10 +24,21 @@ public sealed class E2EApp : IAsyncDisposable
 
     public string Url { get; }
 
+    /// <summary>
+    /// Starts the app with the poller every second, so that the payment provider simulator's messages travel over HTTP
+    /// to the app's own webhook while a test waits for the page.
+    /// </summary>
     public static async Task<E2EApp> StartAsync(PostgresContainer postgres, BrowserFixture browser)
     {
-        var app = new PresentkortApp(await postgres.NewDatabaseAsync());
         var port = FreePort();
+        var app = new PresentkortApp(await postgres.NewDatabaseAsync(), new Dictionary<string, string?>
+        {
+            ["PaymentProviderSimulator:WebhookUrl"] = $"http://localhost:{port}/payment-provider/webhook",
+            ["Settings:PollerInterval"] = "00:00:01",
+        })
+        {
+            InMemoryWebhook = false,
+        };
         app.UseKestrel(port);
         app.StartServer();
         return new E2EApp(app, browser.Browser, $"http://localhost:{port}");

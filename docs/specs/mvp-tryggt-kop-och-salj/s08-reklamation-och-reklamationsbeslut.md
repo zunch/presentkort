@@ -177,6 +177,11 @@ ASSUMPTION: A refused late reklamation applies the expiry in the same transactio
   - **SATISFIES**: S01, S02
 
 
+## Discovered Requirements
+
+- **Besked types in the skyddslager and simulator from story S02** – The webhook (`src/Presentkort.PaymentProvider/ProviderMessageWebhook.cs`) rejects a besked type it does not know with 400, so each new besked type is added both to its parser and to the simulator's `ProviderMessageType` with its wire name, display name and list category (`Payment`, `Payout`, `Refund` filter chips already exist). Deduplication on besked-id (`payment_provider_processed_message`) and the unit of work around the module call are in place. In integration tests the simulator's webhook calls go to the test server and can be failed or delayed through `PresentkortApp.Webhook`. Rationale: the FIS was written before story S02 chose to reject unknown types. Interpretation: extend the existing classes rather than add a second endpoint. Traced from: S02/TI04. Date: 2026-12-04.
+
+
 ## Implementation Observations
 
 #### Notes
