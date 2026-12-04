@@ -23,6 +23,7 @@ Create a missing document and its entry here from `project-document-templates.md
 - **Agent Temp** – `.agent_temp/`: scratch workspace for reviews, research, and QA; never ship from it.
 - **Key Dev Commands** – `CLAUDE.md#key-dev-commands`: build, run, test tiers, run one test, migrations. Read before running checks.
 - **Product** – `docs/PRODUCT.md`: vision, personas, principles, non-goals, Proportionality facts. Read before proposing a feature, a design, or new machinery, or triaging an issue or feature request: its stage and scale size what gets built.
+- **Specs & Plans** – `docs/specs/<version-or-feature>/`: `prd.md`, `plan.json`, and one FIS per story. Read the governing FIS before implementing; update the FIS and its story's `plan.json` row as execution proceeds.
 - **Decisions** – `docs/DECISIONS.md`: ADR index and Still Current notes. Read before proposing or changing a design or architecture choice; settled decisions are not relitigated without new evidence.
 - **Domain Map** – `docs/DOMAIN-MAP.md`. Read before placing a feature, boundary, or integration; update when a subdomain, bounded context, or relationship changes.
 - **Ubiquitous Language** – `docs/UBIQUITOUS_LANGUAGE.md`: canonical terms and the synonyms to avoid. Read before naming, renaming, or describing domain concepts; add a row when a term settles.
