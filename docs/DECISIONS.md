@@ -17,6 +17,7 @@
 | [ADR-007](adrs/ADR-007-azure-hosting.md) | Drift i Azure Sweden Central | Accepted | hosting |
 | [ADR-008](adrs/ADR-008-no-outbox-in-mvp.md) | Ingen outbox i MVP:n; påminnelsen i samma transaktion | Accepted | notifieringar delivery |
 | [ADR-009](adrs/ADR-009-test-stack.md) | Teststack: xUnit, Testcontainers och Playwright | Accepted | testing |
+| [ADR-010](adrs/ADR-010-mottagarkonto-sparr-och-skyddslager.md) | Mottagarkonto i Konton, spärr via applikationstjänst och betalleverantörens skyddslager som egen modul | Accepted | mottagarkonto, spärr and payment-provider calls |
 
 ## Superseded
 
