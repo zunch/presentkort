@@ -7,7 +7,7 @@ using Presentkort.Tests.TestHost;
 
 namespace Presentkort.Tests.Listings;
 
-/// <summary>FR3's rules for publishing a listing that the database and the clock decide: the validity date and duplicate codes.</summary>
+/// <summary>The rules for publishing a listing that the database and the clock decide: the validity date and duplicate codes.</summary>
 public sealed class PublishTests(PostgresContainer postgres)
 {
     private const string Duplicate = "Koden finns redan till salu eller är såld hos den här handlaren.";

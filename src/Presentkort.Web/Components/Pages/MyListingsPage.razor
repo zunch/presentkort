@@ -4,7 +4,7 @@
 @inject IListings Listings
 @inject NavigationManager Navigation
 
-@* Sälj always opens the seller's listings in tabs per status (FR3, FR4); only Lägg upp annons is gated. *@
+@* Sälj always opens the seller's listings in tabs per status; only Lägg upp annons is gated. *@
 
 <PageHeader Title="Mina annonser" />
 
@@ -44,7 +44,7 @@ else
                         <span class="muted block">Saldo @SwedishFormat.Kronor(listing.Balance) · @listing.MerchantName</span>
                         <span class="muted block">@Moment(listing)</span>
                     </span>
-                    <span class="badge">@_tab.Badge</span>
+                    <span class="badge">@ListingStatusText.Label(listing.Status)</span>
                     <span class="chev" aria-hidden="true">›</span>
                 </a>
             }
@@ -55,14 +55,14 @@ else
 }
 
 @code {
-    private sealed record Tab(ListingStatus Status, string Query, string Label, string Badge);
+    private sealed record Tab(ListingStatus Status, string Query, string Label);
 
     private static readonly Tab[] Tabs =
     [
-        new(ListingStatus.Active, "active", "Aktiva", "Aktiv"),
-        new(ListingStatus.Reserved, "reserved", "Reserverade", "Reserverad"),
-        new(ListingStatus.Sold, "sold", "Sålda", "Såld"),
-        new(ListingStatus.Removed, "removed", "Borttagna", "Borttagen"),
+        new(ListingStatus.Active, "active", "Aktiva"),
+        new(ListingStatus.Reserved, "reserved", "Reserverade"),
+        new(ListingStatus.Sold, "sold", "Sålda"),
+        new(ListingStatus.Removed, "removed", "Borttagna"),
     ];
 
     [CascadingParameter] private HttpContext HttpContext { get; set; } = default!;
@@ -87,11 +87,7 @@ else
     }
 
     /// <summary>An active listing shows how long the card is valid; the others when they got their status.</summary>
-    private static string Moment(MyListingSummary listing) => listing.Status switch
-    {
-        ListingStatus.Active => $"Giltig till {SwedishFormat.Date(listing.ValidUntil)}",
-        ListingStatus.Reserved => $"Reserverad {SwedishFormat.DateTime(listing.ChangedAt)}",
-        ListingStatus.Sold => $"Såld {SwedishFormat.DateTime(listing.ChangedAt)}",
-        _ => $"Borttagen {SwedishFormat.DateTime(listing.ChangedAt)}",
-    };
+    private static string Moment(MyListingSummary listing) => listing.Status == ListingStatus.Active
+        ? $"Giltig till {SwedishFormat.Date(listing.ValidUntil)}"
+        : $"{ListingStatusText.Label(listing.Status)} {SwedishFormat.DateTime(listing.ChangedAt)}";
 }

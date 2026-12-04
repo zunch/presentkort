@@ -3,7 +3,7 @@ using Presentkort.Tests.TestHost;
 
 namespace Presentkort.Tests.Listings;
 
-/// <summary>NFR Performance: the listing list answers with p95 under 1 s with 500 active listings.</summary>
+/// <summary>The listing list answers with p95 under 1 s with 500 active listings.</summary>
 public sealed class BrowseListingsPerformanceTests(PostgresContainer postgres)
 {
     private const int Requests = 50;

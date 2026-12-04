@@ -189,7 +189,7 @@ internal sealed class ListingsService(
 
     private const int MaxCodeLength = 200;
 
-    /// <summary>The statuses in which a listing blocks another listing with the same code at the same merchant (FR3).</summary>
+    /// <summary>The statuses in which a listing blocks another listing with the same code at the same merchant.</summary>
     private static readonly ListingStatus[] BlockingStatuses = [ListingStatus.Active, ListingStatus.Reserved, ListingStatus.Sold];
 
     /// <summary>

@@ -4,14 +4,14 @@
 @inject IListings Listings
 @inject NavigationManager Navigation
 
-@* The seller's own listing; the code shows only here, and only while the listing is active. Ändra and Ta bort come
-   with story S04, the sold variant with story S05. *@
+@* The seller's own listing; the code shows only here, and only while the listing is active. Ändra, Ta bort and the
+   sold variant are not built yet. *@
 
 <PageHeader Title="Min annons" Back="/my-listings" />
 
 @if (_listing is not null)
 {
-    <span class="badge" data-testid="status">@StatusLabel(_listing.Status)</span>
+    <span class="badge" data-testid="status">@ListingStatusText.Label(_listing.Status)</span>
     <section class="box card spaced" aria-label="Presentkort">
         <div class="card-head">
             <span class="avatar" aria-hidden="true">@MerchantAvatar.Initials(_listing.MerchantName)</span>
@@ -48,12 +48,4 @@
             Navigation.NotFound();
         }
     }
-
-    private static string StatusLabel(ListingStatus status) => status switch
-    {
-        ListingStatus.Active => "Aktiv",
-        ListingStatus.Reserved => "Reserverad",
-        ListingStatus.Sold => "Såld",
-        _ => "Borttagen",
-    };
 }

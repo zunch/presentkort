@@ -1,3 +1,5 @@
+using Presentkort.Shared.Formatting;
+
 namespace Presentkort.Web.Components;
 
 internal static class MerchantAvatar
@@ -9,6 +11,6 @@ internal static class MerchantAvatar
         var initials = words.Length >= 2
             ? string.Concat(words[0][0], words[1][0])
             : new string(name.Trim().Take(2).ToArray());
-        return initials.ToUpper(Presentkort.Shared.Formatting.SwedishFormat.Culture);
+        return initials.ToUpper(SwedishFormat.Culture);
     }
 }
