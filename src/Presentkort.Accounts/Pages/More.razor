@@ -72,13 +72,19 @@ else
     private CurrentAccount? _account;
     private RecipientAccount? _recipientAccount;
 
+    /// <summary>
+    /// Both are set together once both are read: the page may render while it waits, and an account without its recipient
+    /// account would fail to render.
+    /// </summary>
     protected override async Task OnInitializedAsync()
     {
-        _account = await Accounts.GetCurrentAccountAsync(HttpContext.User, HttpContext.RequestAborted);
-        if (_account is not null)
+        var account = await Accounts.GetCurrentAccountAsync(HttpContext.User, HttpContext.RequestAborted);
+        if (account is not null)
         {
-            _recipientAccount = await Accounts.GetRecipientAccountAsync(_account.Id, HttpContext.RequestAborted);
+            _recipientAccount = await Accounts.GetRecipientAccountAsync(account.Id, HttpContext.RequestAborted);
         }
+
+        _account = account;
     }
 
     private static string StatusLabel(RecipientAccountStatus status) => status switch

@@ -1,0 +1,52 @@
+@page "/listings/{Id:guid}"
+@inject IListings Listings
+@inject IAccounts Accounts
+@inject NavigationManager Navigation
+
+@* The listing for anyone, without its code or the seller's identity. Köp is not built yet. *@
+
+<PageHeader Title="Annons" Back="/" />
+
+@if (_listing is not null)
+{
+    <section class="box card" aria-label="Presentkort">
+        <div class="card-head">
+            <span class="avatar" aria-hidden="true">@MerchantAvatar.Initials(_listing.MerchantName)</span>
+            <span class="name" data-testid="merchant">@_listing.MerchantName</span>
+        </div>
+        <div class="muted">Pris</div>
+        <div class="price big" data-testid="price">@SwedishFormat.Kronor(_listing.Price)</div>
+        <div class="kv"><span class="k">Saldo</span><span class="v" data-testid="balance">@SwedishFormat.Kronor(_listing.Balance)</span></div>
+        <div class="kv"><span class="k">Giltighetsdatum</span><span class="v" data-testid="valid-until">@SwedishFormat.Date(_listing.ValidUntil)</span></div>
+        <div class="kv"><span class="k">Upplagd</span><span class="v">@SwedishFormat.Date(_listing.CreatedAt)</span></div>
+        <div class="code-hidden">Koden lämnas ut först när betalningen hålls kvar</div>
+    </section>
+
+    <section class="info" aria-label="Trygghet">
+        <strong>Tryggt köp</strong>
+        <div class="muted">Din betalning hålls kvar tills reklamationstiden har gått ut. Stämmer inte koden eller saldot kan du reklamera.</div>
+    </section>
+}
+
+@code {
+    [CascadingParameter] private HttpContext HttpContext { get; set; } = default!;
+
+    [Parameter] public Guid Id { get; set; }
+
+    private ListingDetails? _listing;
+
+    /// <summary>A listing that is not active is not found, except by its seller.</summary>
+    protected override async Task OnInitializedAsync()
+    {
+        var ct = HttpContext.RequestAborted;
+        var listing = await Listings.GetListingAsync(Id, ct);
+        var viewer = await Accounts.GetCurrentAccountAsync(HttpContext.User, ct);
+        if (listing is null || (listing.Status != ListingStatus.Active && listing.SellerId != viewer?.Id))
+        {
+            Navigation.NotFound();
+            return;
+        }
+
+        _listing = listing;
+    }
+}

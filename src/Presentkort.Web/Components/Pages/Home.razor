@@ -1,9 +1,103 @@
 @page "/"
+@inject IListings Listings
 
-<PageHeader Title="Annonser" />
+@* The listing list, open without login. The merchant filter is a bottom sheet driven by the query string, so a
+   chosen merchant is a bookmarkable address: ?merchant={id}, and ?filter=1 opens the sheet. *@
 
-<section class="box">
-    <h1 class="heading">Presentkort</h1>
-    <p>Köp och sälj presentkort som du inte använder, med kvarhållen betalning tills koden har fungerat.</p>
-    <p class="muted">Annonserna visas här när de första har lagts upp.</p>
-</section>
+<PageHeader Title="Annonser">
+    <Action><a href="@FilterUrl" aria-label="Filtrera på handlare">⚲</a></Action>
+</PageHeader>
+
+<div class="chips">
+    <a class="chip" href="@FilterUrl" data-testid="merchant-filter">@(_selected?.Name ?? "Alla handlare") ▾</a>
+</div>
+
+@if (_listings.Count == 0)
+{
+    <section class="box empty" data-testid="no-listings">
+        <p class="text">@(_selected is null ? "Det finns inga annonser just nu." : $"Det finns inga annonser för {_selected.Name} just nu.")</p>
+        @if (_selected is not null)
+        {
+            <a class="btn secondary" href="/">Visa alla handlare</a>
+        }
+        <a class="sell-link" href="/my-listings">Har du ett presentkort du inte vill ha? Sälj det</a>
+    </section>
+}
+else
+{
+    <p class="muted" data-testid="listing-count">@SwedishFormat.Count(_listings.Count, "annons", "annonser") · nyaste först</p>
+    <div class="listing-grid">
+        @foreach (var listing in _listings)
+        {
+            <a class="row listing" href="/listings/@listing.Id" data-testid="listing">
+                <span class="avatar" aria-hidden="true">@MerchantAvatar.Initials(listing.MerchantName)</span>
+                <span class="grow">
+                    <span class="price block">@SwedishFormat.Kronor(listing.Price)</span>
+                    <span class="line">Saldo @SwedishFormat.Kronor(listing.Balance)</span>
+                    <span class="line merchant">@listing.MerchantName</span>
+                    <span class="line">Gäller t.o.m. @SwedishFormat.Date(listing.ValidUntil)</span>
+                </span>
+                <span class="chev" aria-hidden="true">›</span>
+            </a>
+        }
+    </div>
+}
+
+@if (Filter is not null)
+{
+    <div class="overlay">
+        <form class="sheet" method="get" action="/" role="dialog" aria-modal="true" aria-labelledby="sheet-title">
+            <div class="sheet-head">
+                <h2 id="sheet-title">Filtrera på handlare</h2>
+                <a class="close" href="@CloseUrl" aria-label="Stäng">✕</a>
+            </div>
+            <fieldset class="radio-list">
+                <legend class="visually-hidden">Handlare</legend>
+                <label class="row radio-row">
+                    <input type="radio" name="merchant" value="" checked="@(_selected is null)" />
+                    <span class="grow name">Alla handlare</span>
+                    <span class="muted">@ActiveCount(_merchants.Sum(m => m.ActiveListingCount))</span>
+                </label>
+                @foreach (var merchant in _merchants)
+                {
+                    <label class="row radio-row">
+                        <input type="radio" name="merchant" value="@merchant.Id" checked="@(merchant == _selected)" />
+                        <span class="grow name">@merchant.Name</span>
+                        <span class="muted">@ActiveCount(merchant.ActiveListingCount)</span>
+                    </label>
+                }
+            </fieldset>
+            <button class="btn" type="submit">Visa annonser</button>
+        </form>
+    </div>
+}
+
+@code {
+    [CascadingParameter] private HttpContext HttpContext { get; set; } = default!;
+
+    [SupplyParameterFromQuery(Name = "merchant")] private string? Merchant { get; set; }
+
+    [SupplyParameterFromQuery(Name = "filter")] private string? Filter { get; set; }
+
+    private IReadOnlyList<MerchantSummary> _merchants = [];
+    private MerchantSummary? _selected;
+    private IReadOnlyList<ListingSummary> _listings = [];
+
+    private string SelectedQuery => _selected is null ? "" : $"merchant={_selected.Id}";
+
+    private string FilterUrl => _selected is null ? "/?filter=1" : $"/?{SelectedQuery}&filter=1";
+
+    /// <summary>Closing the sheet leaves the chosen merchant as it was.</summary>
+    private string CloseUrl => _selected is null ? "/" : $"/?{SelectedQuery}";
+
+    protected override async Task OnInitializedAsync()
+    {
+        var ct = HttpContext.RequestAborted;
+        _merchants = await Listings.GetMerchantListAsync(ct);
+        // An id that is not on the merchant list shows every merchant's listings.
+        _selected = Guid.TryParse(Merchant, out var id) ? _merchants.FirstOrDefault(m => m.Id == id) : null;
+        _listings = await Listings.GetActiveListingsAsync(_selected?.Id, ct);
+    }
+
+    private static string ActiveCount(int count) => SwedishFormat.Count(count, "aktiv annons", "aktiva annonser");
+}

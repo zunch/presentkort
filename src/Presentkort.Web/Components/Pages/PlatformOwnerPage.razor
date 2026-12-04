@@ -1,0 +1,30 @@
+@page "/platform-owner"
+@attribute [Authorize(Policy = PlatformOwnerRole.Policy)]
+@inject IListings Listings
+
+@* The platform owner's start page. Reklamationer and Konton och spärr are not built yet. *@
+
+<PageHeader Title="Plattformsägare" Back="/more" />
+
+<p><span class="badge">Plattformsägare – aktiv i den här sessionen</span></p>
+<h1 class="visually-hidden">Plattformsägare</h1>
+
+<nav class="box menu" aria-label="Plattformsägare">
+    <a class="row tile" href="/merchants">
+        <span class="grow">
+            <span class="name block">Handlarlista</span>
+            <span class="block" data-testid="merchant-count">@SwedishFormat.Count(_merchantCount, "handlare", "handlare")</span>
+            <span class="muted block">Lägg till handlare vars villkor tillåter vidareförsäljning</span>
+        </span>
+        <span class="chev" aria-hidden="true">›</span>
+    </a>
+</nav>
+
+@code {
+    [CascadingParameter] private HttpContext HttpContext { get; set; } = default!;
+
+    private int _merchantCount;
+
+    protected override async Task OnInitializedAsync() =>
+        _merchantCount = (await Listings.GetMerchantListAsync(HttpContext.RequestAborted)).Count;
+}

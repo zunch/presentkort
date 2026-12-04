@@ -1,0 +1,93 @@
+@page "/my-listings"
+@attribute [Authorize]
+@inject IAccounts Accounts
+@inject IListings Listings
+@inject NavigationManager Navigation
+
+@* Sälj always opens the seller's listings in tabs per status; only Lägg upp annons is gated. *@
+
+<PageHeader Title="Mina annonser" />
+
+<nav class="tabs" aria-label="Status">
+    @foreach (var tab in Tabs)
+    {
+        <a href="/my-listings?status=@tab.Query" aria-current="@(tab == _tab ? "page" : null)" class="@(tab == _tab ? "active" : null)">
+            @tab.Label (@_listings.Count(l => l.Status == tab.Status))
+        </a>
+    }
+</nav>
+
+@if (_listings.Count == 0)
+{
+    <section class="box empty">
+        <p><strong>Du har inga annonser</strong></p>
+        <p class="muted">Har du ett presentkort du inte använder? Lägg upp det till försäljning.</p>
+        <a class="btn" href="/listings/new">Lägg upp annons</a>
+    </section>
+}
+else
+{
+    var rows = _listings.Where(l => l.Status == _tab.Status).ToList();
+    @if (rows.Count == 0)
+    {
+        <p class="muted empty-tab">Inga annonser här.</p>
+    }
+    else
+    {
+        <div class="box menu">
+            @foreach (var listing in rows)
+            {
+                <a class="row" href="/my-listings/@listing.Id" data-testid="my-listing">
+                    <span class="avatar" aria-hidden="true">@MerchantAvatar.Initials(listing.MerchantName)</span>
+                    <span class="grow">
+                        <span class="price block">@SwedishFormat.Kronor(listing.Price)</span>
+                        <span class="muted block">Saldo @SwedishFormat.Kronor(listing.Balance) · @listing.MerchantName</span>
+                        <span class="muted block">@Moment(listing)</span>
+                    </span>
+                    <span class="badge">@ListingStatusText.Label(listing.Status)</span>
+                    <span class="chev" aria-hidden="true">›</span>
+                </a>
+            }
+        </div>
+    }
+
+    <a class="btn" href="/listings/new">+ Lägg upp annons</a>
+}
+
+@code {
+    private sealed record Tab(ListingStatus Status, string Query, string Label);
+
+    private static readonly Tab[] Tabs =
+    [
+        new(ListingStatus.Active, "active", "Aktiva"),
+        new(ListingStatus.Reserved, "reserved", "Reserverade"),
+        new(ListingStatus.Sold, "sold", "Sålda"),
+        new(ListingStatus.Removed, "removed", "Borttagna"),
+    ];
+
+    [CascadingParameter] private HttpContext HttpContext { get; set; } = default!;
+
+    [SupplyParameterFromQuery(Name = "status")] private string? Status { get; set; }
+
+    private Tab _tab = Tabs[0];
+    private IReadOnlyList<MyListingSummary> _listings = [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        var ct = HttpContext.RequestAborted;
+        var account = await Accounts.GetCurrentAccountAsync(HttpContext.User, ct);
+        if (account is null)
+        {
+            Navigation.NavigateTo("/login");
+            return;
+        }
+
+        _tab = Tabs.FirstOrDefault(t => t.Query == Status) ?? Tabs[0];
+        _listings = await Listings.GetMyListingsAsync(account.Id, ct);
+    }
+
+    /// <summary>An active listing shows how long the card is valid; the others when they got their status.</summary>
+    private static string Moment(MyListingSummary listing) => listing.Status == ListingStatus.Active
+        ? $"Giltig till {SwedishFormat.Date(listing.ValidUntil)}"
+        : $"{ListingStatusText.Label(listing.Status)} {SwedishFormat.DateTime(listing.ChangedAt)}";
+}

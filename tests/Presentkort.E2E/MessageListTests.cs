@@ -59,7 +59,8 @@ public sealed class MessageListTests(PostgresContainer postgres, BrowserFixture 
         e2e.App.Webhook.Failure = null;
         await ReloadUntilAsync(karl, opened.GetByTestId("delivery-count"), "2 gånger");
         await Expect(opened.GetByTestId("status")).ToHaveTextAsync("Levererat");
-        await Expect(messages.Filter(new() { HasText = "Mottagarkonto nekat" }).GetByTestId("status")).ToHaveTextAsync("Levererat");
+        // Karl's queued message may be delivered just after the reload that showed Sara's, so reload until it is too.
+        await ReloadUntilAsync(karl, messages.Filter(new() { HasText = "Mottagarkonto nekat" }).GetByTestId("status"), "Levererat");
 
         await MoreShowsStatusAsync(sara, "Öppnat");
         Assert.Equal(1L, await e2e.App.ScalarAsync<long>(

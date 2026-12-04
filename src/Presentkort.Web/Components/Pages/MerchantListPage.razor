@@ -1,0 +1,61 @@
+@page "/merchants"
+@attribute [Authorize(Policy = PlatformOwnerRole.Policy)]
+@inject IListings Listings
+@inject NavigationManager Navigation
+
+@* The platform owner adds merchants whose terms allow resale. Ta bort is not built yet. *@
+
+<PageHeader Title="Handlarlista" Back="/platform-owner" />
+
+<form class="box" method="post" @formname="add-merchant" @onsubmit="AddAsync" novalidate>
+    <AntiforgeryToken />
+    <h2>Lägg till handlare</h2>
+    <div class="field">
+        <label for="name">Handlarens namn</label>
+        <input id="name" name="Name" type="text" value="@Name" placeholder="t.ex. Stadens Bokhandel" autocomplete="off"
+               aria-invalid="@(_error is null ? null : "true")" aria-describedby="name-hint@(_error is null ? "" : " name-error")" />
+        @if (_error is not null)
+        {
+            <div class="error" id="name-error" data-testid="name-error">@_error</div>
+        }
+        <p class="hint" id="name-hint">Lägg bara till handlare vars villkor tillåter vidareförsäljning.</p>
+    </div>
+    <button class="btn" type="submit">Lägg till</button>
+</form>
+
+<section class="box">
+    <h2>Handlare (@_merchants.Count)</h2>
+    @foreach (var merchant in _merchants)
+    {
+        <div class="row" data-testid="merchant">
+            <div class="grow">
+                <div class="name">@merchant.Name</div>
+                <div class="muted">@SwedishFormat.Count(merchant.ActiveListingCount, "aktiv annons", "aktiva annonser")</div>
+            </div>
+        </div>
+    }
+</section>
+
+@code {
+    [CascadingParameter] private HttpContext HttpContext { get; set; } = default!;
+
+    [SupplyParameterFromForm(FormName = "add-merchant")] private string? Name { get; set; }
+
+    private IReadOnlyList<MerchantSummary> _merchants = [];
+    private string? _error;
+
+    protected override async Task OnInitializedAsync() =>
+        _merchants = await Listings.GetMerchantListAsync(HttpContext.RequestAborted);
+
+    private async Task AddAsync()
+    {
+        var result = await Listings.AddMerchantAsync(Name, HttpContext.RequestAborted);
+        if (result.Added)
+        {
+            Navigation.NavigateTo("/merchants");
+            return;
+        }
+
+        _error = result.Error;
+    }
+}

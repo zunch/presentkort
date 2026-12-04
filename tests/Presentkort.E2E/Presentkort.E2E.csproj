@@ -15,6 +15,7 @@
     <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
     <PackageReference Include="Testcontainers.PostgreSql" />
     <PackageReference Include="Microsoft.Playwright" />
+    <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" />
   </ItemGroup>
 
   <ItemGroup>
@@ -25,6 +26,7 @@
     <!-- The same test host as the integration suite: one database per app and the environment's settings set by the test. -->
     <Compile Include="../Presentkort.Tests/TestHost/PostgresContainer.cs" Link="TestHost/PostgresContainer.cs" />
     <Compile Include="../Presentkort.Tests/TestHost/PresentkortApp.cs" Link="TestHost/PresentkortApp.cs" />
+    <Compile Include="../Presentkort.Tests/TestHost/ListingSteps.cs" Link="TestHost/ListingSteps.cs" />
   </ItemGroup>
 
 </Project>
