@@ -7,7 +7,7 @@ internal sealed class AccountsService(AccountRepository repository) : IAccounts
 {
     public async Task<CurrentAccount?> GetCurrentAccountAsync(ClaimsPrincipal user, CancellationToken ct = default)
     {
-        if (Session.AccountId(user) is not { } id || await repository.FindAsync(id, ct) is not { } account)
+        if (await repository.FindAsync(user, ct) is not { } account)
         {
             return null;
         }

@@ -5,7 +5,7 @@ using Presentkort.Tests.TestHost;
 
 namespace Presentkort.Tests.Configuration;
 
-/// <summary>Scenarios S10 and S11: the settings are read from the environment, and the app refuses to start with faulty ones.</summary>
+/// <summary>The settings are read from the environment, and the app refuses to start with faulty ones.</summary>
 public sealed class AppSettingsTests(PostgresContainer postgres)
 {
     [Fact]

@@ -2,7 +2,7 @@ using Presentkort.Tests.TestHost;
 
 namespace Presentkort.Tests.Accounts;
 
-/// <summary>Scenario S08: the platform owner role cannot be reached with only an identity in the BankID simulator.</summary>
+/// <summary>The platform owner role cannot be reached with only an identity in the BankID simulator.</summary>
 public sealed class PlatformOwnerRoleTests(PostgresContainer postgres)
 {
     [Fact]

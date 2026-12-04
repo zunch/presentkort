@@ -1,5 +1,7 @@
+using System.Security.Claims;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
+using Presentkort.Accounts.Login;
 using Presentkort.Shared.Persistence;
 
 namespace Presentkort.Accounts;
@@ -8,6 +10,10 @@ internal sealed class AccountRepository(AccountsDbContext db, UnitOfWork unitOfW
 {
     public Task<Account?> FindAsync(Guid id, CancellationToken ct) =>
         db.Accounts.AsNoTracking().SingleOrDefaultAsync(a => a.Id == id, ct);
+
+    /// <summary>The session's account, or null for a logged-out visitor or an account that no longer exists.</summary>
+    public async Task<Account?> FindAsync(ClaimsPrincipal user, CancellationToken ct) =>
+        Session.AccountId(user) is { } id ? await FindAsync(id, ct) : null;
 
     /// <summary>The account with the personal identity number from BankID; created with the name from BankID the first time.</summary>
     public async Task<Account> FindOrCreateAsync(string personalIdentityNumber, string name, CancellationToken ct)

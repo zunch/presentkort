@@ -3,7 +3,7 @@ using Presentkort.Tests.TestHost;
 
 namespace Presentkort.Tests.Persistence;
 
-/// <summary>SC03: the schema comes only from the migrations, which run against an empty database at startup.</summary>
+/// <summary>The schema comes only from the migrations, which run against an empty database at startup.</summary>
 public sealed class MigrationTests(PostgresContainer postgres)
 {
     [Fact]

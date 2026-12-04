@@ -16,7 +16,6 @@ public interface IBankIdSimulator
     Task<BankIdResult> CollectAsync(string orderReference, CancellationToken ct = default);
 }
 
-/// <param name="OrderReference">The order's reference.</param>
 /// <param name="SimulatorUrl">The simulator page where the tester chooses an identity and an outcome.</param>
 public sealed record BankIdOrder(string OrderReference, string SimulatorUrl);
 

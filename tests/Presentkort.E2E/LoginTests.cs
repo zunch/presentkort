@@ -6,7 +6,7 @@ using static Microsoft.Playwright.Assertions;
 
 namespace Presentkort.E2E;
 
-/// <summary>Scenarios S01–S05: login with the BankID simulator, the create-account page and the return address.</summary>
+/// <summary>Login with the BankID simulator, the create-account page and the return address.</summary>
 public sealed class LoginTests(PostgresContainer postgres, BrowserFixture browser)
 {
     private const string PersonalIdentityNumber = "19900101-1234";

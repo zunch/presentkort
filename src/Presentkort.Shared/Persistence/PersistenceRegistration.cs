@@ -54,10 +54,8 @@ public static class PersistenceRegistration
         return create(builder.Options, unitOfWork);
     }
 
-    private static string HistoryTable(string tablePrefix) => tablePrefix + "ef_migrations";
-
     private static void ConfigureNpgsql(DbContextOptionsBuilder options, NpgsqlConnection connection, string tablePrefix) =>
-        options.UseNpgsql(connection, npgsql => npgsql.MigrationsHistoryTable(HistoryTable(tablePrefix)));
+        options.UseNpgsql(connection, npgsql => npgsql.MigrationsHistoryTable(tablePrefix + "ef_migrations"));
 }
 
 internal sealed record ModuleDatabase(Type ContextType);

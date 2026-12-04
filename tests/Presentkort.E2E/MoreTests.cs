@@ -4,7 +4,7 @@ using static Microsoft.Playwright.Assertions;
 
 namespace Presentkort.E2E;
 
-/// <summary>Scenario S12: the more page logged in and logged out, and logging out.</summary>
+/// <summary>The more page logged in and logged out, and logging out.</summary>
 public sealed class MoreTests(PostgresContainer postgres, BrowserFixture browser)
 {
     [Fact]

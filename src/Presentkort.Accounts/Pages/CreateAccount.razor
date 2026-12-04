@@ -43,7 +43,7 @@
 
     protected override async Task OnInitializedAsync()
     {
-        _account = Session.AccountId(HttpContext.User) is { } id ? await Repository.FindAsync(id, HttpContext.RequestAborted) : null;
+        _account = await Repository.FindAsync(HttpContext.User, HttpContext.RequestAborted);
         if (_account is null)
         {
             await Session.SignOutAsync(HttpContext);

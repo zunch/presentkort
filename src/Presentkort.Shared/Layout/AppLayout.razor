@@ -1,5 +1,6 @@
 @inherits LayoutComponentBase
 @inject NavigationManager Navigation
+@{ var active = ActiveTab; }
 
 <header class="appbar">
     <span class="appbar-back"><SectionOutlet SectionName="@PageHeader.BackSection" /></span>
@@ -7,7 +8,7 @@
     <nav class="topnav" aria-label="Navigering">
         @foreach (var tab in Tabs)
         {
-            <a href="@tab.Path" class="@(tab == ActiveTab ? "active" : null)" aria-current="@(tab == ActiveTab ? "page" : null)">@tab.Label</a>
+            <a href="@tab.Path" class="@(tab == active ? "active" : null)" aria-current="@(tab == active ? "page" : null)">@tab.Label</a>
         }
     </nav>
     <span class="appbar-action"></span>
@@ -19,7 +20,7 @@
 <nav class="bottomnav" aria-label="Navigering">
     @foreach (var tab in Tabs)
     {
-        <a href="@tab.Path" class="@(tab == ActiveTab ? "active" : null)" aria-current="@(tab == ActiveTab ? "page" : null)">
+        <a href="@tab.Path" class="@(tab == active ? "active" : null)" aria-current="@(tab == active ? "page" : null)">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="@tab.Icon" /></svg>
             <span>@tab.Label</span>
         </a>

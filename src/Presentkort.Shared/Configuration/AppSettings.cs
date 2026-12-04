@@ -1,7 +1,7 @@
 namespace Presentkort.Shared.Configuration;
 
 /// <summary>
-/// The environment's time settings (FR14), bound from the <c>Settings</c> section as TimeSpan values,
+/// The environment's time settings, bound from the <c>Settings</c> section as TimeSpan values,
 /// for example <c>Settings:ComplaintPeriod=00:10:00</c>.
 /// </summary>
 public sealed class AppSettings

@@ -3,7 +3,7 @@ using static Microsoft.Playwright.Assertions;
 
 namespace Presentkort.E2E;
 
-/// <summary>Scenario S09: the test mode banner and the navigation on every page this story builds.</summary>
+/// <summary>The test mode banner and the navigation on every page.</summary>
 public sealed class PageChromeTests(PostgresContainer postgres, BrowserFixture browser)
 {
     private const string Banner = "Testläge – inga riktiga pengar. Mejl hamnar i Inkorg. Använd påhittade uppgifter.";

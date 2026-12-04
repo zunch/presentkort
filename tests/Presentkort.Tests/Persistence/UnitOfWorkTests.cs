@@ -6,7 +6,7 @@ using Presentkort.Tests.TestHost;
 
 namespace Presentkort.Tests.Persistence;
 
-/// <summary>SC02: changes through two modules' persistence in one unit of work commit and roll back together.</summary>
+/// <summary>Changes through two modules' persistence in one unit of work commit and roll back together.</summary>
 public sealed class UnitOfWorkTests(PostgresContainer postgres)
 {
     [Fact]

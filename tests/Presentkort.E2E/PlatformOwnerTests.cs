@@ -4,7 +4,7 @@ using static Microsoft.Playwright.Assertions;
 
 namespace Presentkort.E2E;
 
-/// <summary>Scenarios S06 and S07: the platform owner password gives the role for the session, a wrong one does not.</summary>
+/// <summary>The platform owner password gives the role for the session, a wrong one does not.</summary>
 public sealed class PlatformOwnerTests(PostgresContainer postgres, BrowserFixture browser)
 {
     [Fact]

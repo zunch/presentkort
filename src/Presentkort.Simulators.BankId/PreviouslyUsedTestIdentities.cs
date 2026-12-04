@@ -6,7 +6,7 @@ namespace Presentkort.Simulators.BankId;
 
 /// <summary>
 /// Test identities used in this browser, kept in the simulator's own protected cookie so that no other browser
-/// sees them (NFR Security: a personal identity number is never shown to other accounts).
+/// sees them: a personal identity number is never shown to other accounts.
 /// </summary>
 internal sealed class PreviouslyUsedTestIdentities(IDataProtectionProvider dataProtection)
 {
