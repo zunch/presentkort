@@ -1,0 +1,380 @@
+{
+  "schemaVersion": "2",
+  "prd": "docs/specs/mvp-tryggt-kop-och-salj/prd.md",
+  "overview": {
+    "summary": "Presentkort MVP i testläge: hela kedjan från BankID-inloggning och mottagarkonto via annons, reservation och kvarhållen betalning till utbetalning eller återbetalning, med reklamation, handlarlista, spärr, notifieringar och simulatorer bakom skyddslager, driftsatt i Azure."
+  },
+  "sharedDecisions": [
+    {
+      "title": "Mottagarkonto i Konton; spärr och borttagen handlare via applikationstjänst",
+      "description": "Konton äger mottagarkontots status (ansökt, öppnat, nekat) och betalleverantörens referens per ansökan, och erbjuder en publik fråga om ett konto får lägga upp (öppnat mottagarkonto och inte spärrat). Betalleverantörens skyddslager översätter besked om mottagarkontot och anropar Kontons publika funktion. Spärr och borttagning av en handlare körs av en applikationstjänst som anropar Konton respektive Handlarlista och Annonser i samma databastransaktion (ADR-001); Konton beror aldrig på Annonser. Registreras som ADR-010 med andthen:decide. Säljfliken öppnar alltid Mina annonser; bara åtgärden Lägg upp annons, på en enda adress /annonser/ny, är spärrad: utan öppnat mottagarkonto skickas säljaren till Mottagarkonto (S02 bygger spärren och en platshållare på adressen som S03 ersätter med formuläret), och ett spärrat konto ser Spärrat konto (S09).",
+      "stories": [
+        "S02",
+        "S03",
+        "S09"
+      ]
+    },
+    {
+      "title": "Betalleverantörens skyddslager och besked",
+      "description": "Skyddslagret är modulen Presentkort.Betalleverantor (skild från simulatorns modul Presentkort.Simulatorer.Betalleverantor). Betalsimulatorn köar besked i sin egen tabell; pollern skickar dem som HTTP POST till appens webhook /betalleverantor/webhook (ADR-006). Varje inkommande besked har ett unikt besked-id som skyddslagret dedupliserar på, och en referens till ansökan om mottagarkonto, reservationen eller affären; skyddslagret anropar Kontons eller Affärs publika funktioner i en transaktion. Utgående anrop (skapa betalning, avbrott, utbetalning, återbetalning): Affär sparar begäran i sin transaktion och anropar efter commit genom en port som Affär definierar och skyddslagret implementerar; pollern försöker igen med begäranden som inte är kvitterade, och varje begäran bär en idempotensnyckel (reservationens referens för betalning och avbrott, affär + rörelse för utbetalning och återbetalning) som simulatorn dedupliserar på. Betalning och avbrott adresseras med reservationens referens: simulatorn bekräftar ett avbrott även när ingen betalning finns och nekar därefter att skapa en betalning för referensen. Beroendet går skyddslager → Affär och Konton; Affär refererar aldrig skyddslagret, och värden kopplar ihop porten. Registreras i ADR-010 tillsammans med mottagarkontot. S02 bygger mekanismen; S05–S08 lägger till sina besked och begäranden.",
+      "stories": [
+        "S02",
+        "S05",
+        "S06",
+        "S07",
+        "S08"
+      ]
+    },
+    {
+      "title": "Tidsgränser i en gemensam poller",
+      "description": "En BackgroundService (ADR-004) som S02 bygger för att leverera betalsimulatorns besked. Varje modul registrerar sina tidsgränshanterare i den; varje rad behandlas i en egen transaktion och tas med ett villkorat UPDATE eller FOR UPDATE SKIP LOCKED. Intervallet är en inställning per miljö. Tid: hanterarna läser nu ur en injicerad TimeProvider (TimeProvider.System i drift, FakeTimeProvider i test) och skickar den som parameter till varje fråga om tidsgränser, aldrig now() i SQL. Pollern väntar i verklig tid med Installningar:PollerIntervall, och tester kan köra en omgång på begäran.",
+      "stories": [
+        "S02",
+        "S04",
+        "S06",
+        "S07"
+      ]
+    },
+    {
+      "title": "Notifieringar efter commit med dedupliceringsnyckel",
+      "description": "Notifieringar har en publik funktion som tar mottagarens konto, händelsetyp, dedupliceringsnyckel (affär eller annons + händelsetyp), ämne, text och länk, och lägger mejlet i e-postsimulatorns inkorg för kontot högst en gång per nyckel. Den anropas efter commit, utom påminnelsen som skrivs i samma transaktion som affärens flagga (ADR-008). Koden tas aldrig med i ett mejl. S04 bygger den; senare berättelser lägger till sina händelser ur FR13:s tabell.",
+      "stories": [
+        "S04",
+        "S05",
+        "S07",
+        "S08",
+        "S09"
+      ]
+    },
+    {
+      "title": "Normalisering av koden före HMAC",
+      "description": "Två koder är samma kod när de är lika efter att blanksteg och bindestreck har tagits bort och skiftläget ignoreras (\"abcd-1234 \" och \"ABCD1234\" är samma kod). Dubblettkontrollen jämför HMAC(handlare + normaliserad kod) bland annonser som är aktiv, reserverad eller såld (ADR-005); den lagrade koden är säljarens text som den skrevs. Kodskyddet (AES-GCM) ligger i S01:s delade projekt från början så att både Annonser och Affär kan använda det; Affär sparar sin egen krypterade kopia av koden när den lämnas ut, och Annonser äger koden bara fram till försäljningen. S01:s arkitekturtest tillåter det delade projektet för alla moduler.",
+      "stories": [
+        "S01",
+        "S03",
+        "S04",
+        "S05",
+        "S08"
+      ]
+    },
+    {
+      "title": "Namn på miljöns inställningar",
+      "description": "Appen läser inställningarna med dessa namn, och S10:s mall sätter dem som App Service-inställningar (där ':' skrivs '__'): Installningar:Reklamationstid, Installningar:Paminnelsetid, Installningar:Reservationstid och Plattformsagare:Losenord (S01); anslutningssträngen ConnectionStrings:Presentkort; Betalsimulator:WebhookUrl (appens egen adress + /betalleverantor/webhook) och Installningar:PollerIntervall (S02); Kod:AktivtNyckelId, Kod:Krypteringsnycklar:<id> och Kod:HmacNyckel, varje nyckel base64 av 32 slumpade byte, så att nyckeln kan bytas enligt ADR-005 (S03). S10 körs sist och för in varje inställning i listan i mallen.",
+      "stories": [
+        "S01",
+        "S02",
+        "S03",
+        "S10"
+      ]
+    }
+  ],
+  "bindingConstraints": [
+    {
+      "featureId": "NFR",
+      "anchor": "docs/specs/mvp-tryggt-kop-och-salj/prd.md#non-functional-requirements"
+    },
+    {
+      "featureId": "FR1",
+      "anchor": "docs/specs/mvp-tryggt-kop-och-salj/prd.md#fr1-inloggning-med-bankid"
+    },
+    {
+      "featureId": "FR6",
+      "anchor": "docs/specs/mvp-tryggt-kop-och-salj/prd.md#fr6-köpa-och-betala"
+    },
+    {
+      "featureId": "FR10",
+      "anchor": "docs/specs/mvp-tryggt-kop-och-salj/prd.md#fr10-reklamation-och-reklamationsbeslut"
+    },
+    {
+      "featureId": "FR13",
+      "anchor": "docs/specs/mvp-tryggt-kop-och-salj/prd.md#fr13-notifieringar"
+    }
+  ],
+  "stories": [
+    {
+      "id": "S01",
+      "name": "Grund och inloggning med BankID",
+      "dependsOn": [],
+      "status": "pending",
+      "fis": "s01-grund-och-inloggning-med-bankid.md",
+      "completedTaskIds": [],
+      "scope": "Walking skeleton for the app shell: every user flow starts with 'logga in med BankID → ange e-post första gången → inloggad'. Sets up the .NET 10 Blazor solution with one module per bounded context and the architecture test (ADR-001), PostgreSQL with EF Core migrations, the test suites (xUnit + Testcontainers, Playwright at 360 px), the shared page chrome with the testlägesremsa, and the per-environment settings for N, påminnelsetid and reservationstid with the startup refusal when påminnelsetid is not shorter than N. Delivers FR1 (konto, BankID-simulatorn with chosen outcome, e-postadress, plattformsägarlösenord giving the role for the session) except the spärr behaviour, which S09 owns. Owns the Konton module's konto and session seam that every later story uses.",
+      "sourceRefs": [
+        "docs/specs/mvp-tryggt-kop-och-salj/prd.md#fr1-inloggning-med-bankid",
+        "docs/specs/mvp-tryggt-kop-och-salj/prd.md#fr14-testläge-simulatorer-och-inställningar",
+        "docs/specs/mvp-tryggt-kop-och-salj/prd.md#non-functional-requirements"
+      ],
+      "provenance": null,
+      "assetRefs": [
+        "docs/adrs/ADR-001-modular-monolith.md",
+        "docs/adrs/ADR-002-dotnet-blazor.md",
+        "docs/adrs/ADR-003-postgresql.md",
+        "docs/adrs/ADR-009-test-stack.md",
+        "docs/wireframes/mvp-tryggt-kop-och-salj/page-inventory.md",
+        "docs/wireframes/mvp-tryggt-kop-och-salj/logga-in.html",
+        "docs/wireframes/mvp-tryggt-kop-och-salj/bankid-simulator.html",
+        "docs/wireframes/mvp-tryggt-kop-och-salj/ange-epost.html",
+        "docs/wireframes/mvp-tryggt-kop-och-salj/mer.html",
+        "docs/wireframes/mvp-tryggt-kop-och-salj/plattformsagare-losenord.html",
+        "docs/design/Presentkortsapp.pdf"
+      ],
+      "sequencing": "First: greenfield repository, and every other story builds on its solution, modules, test suites and login."
+    },
+    {
+      "id": "S02",
+      "name": "Mottagarkonto via betalsimulatorn",
+      "dependsOn": [
+        "S01"
+      ],
+      "status": "pending",
+      "fis": "s02-mottagarkonto-via-betalsimulatorn.md",
+      "completedTaskIds": [],
+      "scope": "The seller applies for a mottagarkonto in the betalleverantör's simulator (bankkonto, outcome öppnat, nekat or avbryt) and sees its status: FR2 except the spärr gate, which S09 owns. Builds the betalsimulator module with its besked queue, the deadline poller that delivers queued besked over HTTP to the app's webhook, the betalleverantör's skyddslager with idempotent handling and the stale-ansökan rule, the simulator's besked list with Skicka igen, and Konton's mottagarkonto status with the 'får lägga upp' query. Owns the seams 'betalleverantörens skyddslager och besked' and 'tidsgränser i en gemensam poller'.",
+      "sourceRefs": [
+        "docs/specs/mvp-tryggt-kop-och-salj/prd.md#fr2-ansökan-om-mottagarkonto",
+        "docs/specs/mvp-tryggt-kop-och-salj/prd.md#fr14-testläge-simulatorer-och-inställningar"
+      ],
+      "provenance": null,
+      "assetRefs": [
+        "docs/adrs/ADR-004-deadline-poller.md",
+        "docs/adrs/ADR-006-payment-simulator-webhook.md",
+        "docs/wireframes/mvp-tryggt-kop-och-salj/mottagarkonto.html",
+        "docs/wireframes/mvp-tryggt-kop-och-salj/betalsimulator-mottagarkonto.html",
+        "docs/wireframes/mvp-tryggt-kop-och-salj/betalsimulator-besked.html",
+        "docs/wireframes/mvp-tryggt-kop-och-salj/mer.html"
+      ],
+      "sequencing": "Before annonser: lägga upp requires an öppnat mottagarkonto, and the payment simulator and poller it builds carry every later money flow."
+    },
+    {
+      "id": "S03",
+      "name": "Handlarlista, lägga upp och bläddra",
+      "dependsOn": [
+        "S02"
+      ],
+      "status": "pending",
+      "fis": "s03-handlarlista-lagga-upp-och-bladdra.md",
+      "completedTaskIds": [],
+      "scope": "The plattformsägare adds handlare to the handlarlista (FR11's add, list and duplicate-name rule; removal is S09). A seller with an öppnat mottagarkonto lägger upp an annons (FR3 except the spärr gate, which S09 owns) with the kod encrypted and the duplicate check on the normalized kod (ADR-005). Anyone browses aktiva annonser newest first with the handlare filter and opens an annons without ever seeing the kod (FR5's list, filter, empty state and kod visibility; the automatic removal is S04). The seller sees their own annonser and the kod on their own aktiv annons. The annons page shows no purchase action yet; S05 adds Köp. Starts the plattformsägare area that S08 and S09 extend.",
+      "sourceRefs": [
+        "docs/specs/mvp-tryggt-kop-och-salj/prd.md#fr11-handlarlista",
+        "docs/specs/mvp-tryggt-kop-och-salj/prd.md#fr3-lägga-upp-annons",
+        "docs/specs/mvp-tryggt-kop-och-salj/prd.md#fr5-bläddra-bland-annonser",
+        "docs/specs/mvp-tryggt-kop-och-salj/prd.md#non-functional-requirements"
+      ],
+      "provenance": null,
+      "assetRefs": [
+        "docs/adrs/ADR-005-kod-encryption.md",
+        "docs/wireframes/mvp-tryggt-kop-och-salj/handlarlista.html",
+        "docs/wireframes/mvp-tryggt-kop-och-salj/plattformsagare.html",
+        "docs/wireframes/mvp-tryggt-kop-och-salj/lagg-upp-annons.html",
+        "docs/wireframes/mvp-tryggt-kop-och-salj/annonslista.html",
+        "docs/wireframes/mvp-tryggt-kop-och-salj/annonslista-tom.html",
+        "docs/wireframes/mvp-tryggt-kop-och-salj/handlarfilter.html",
+        "docs/wireframes/mvp-tryggt-kop-och-salj/annons.html",
+        "docs/wireframes/mvp-tryggt-kop-och-salj/mina-annonser.html",
+        "docs/wireframes/mvp-tryggt-kop-och-salj/min-annons-aktiv.html"
+      ],
+      "sequencing": null
+    },
+    {
+      "id": "S04",
+      "name": "Notifieringar, ändra och ta bort annons",
+      "dependsOn": [
+        "S03"
+      ],
+      "status": "pending",
+      "fis": "s04-notifieringar-andra-och-ta-bort-annons.md",
+      "completedTaskIds": [],
+      "scope": "Builds the Notifieringar module and the e-post simulator's inkorg per konto with the Inkorg and mejl pages, and the guard that the kod never appears in a mejl or log (FR13's mechanism and its 'annons borttagen' event for giltighetsdatum; FR14's e-post simulator). The seller ändrar pris, saldo, giltighetsdatum and kod or tar bort an aktiv annons (FR4). The poller sets an aktiv annons to borttagen when less than N remains to the end of its giltighetsdatum and mejlar the seller (FR5's automatic removal). Owns the seam 'notifieringar efter commit med dedupliceringsnyckel'.",
+      "sourceRefs": [
+        "docs/specs/mvp-tryggt-kop-och-salj/prd.md#fr13-notifieringar",
+        "docs/specs/mvp-tryggt-kop-och-salj/prd.md#fr4-ändra-och-ta-bort-annons",
+        "docs/specs/mvp-tryggt-kop-och-salj/prd.md#fr5-bläddra-bland-annonser",
+        "docs/specs/mvp-tryggt-kop-och-salj/prd.md#fr14-testläge-simulatorer-och-inställningar",
+        "docs/specs/mvp-tryggt-kop-och-salj/prd.md#non-functional-requirements"
+      ],
+      "provenance": null,
+      "assetRefs": [
+        "docs/adrs/ADR-008-no-outbox-in-mvp.md",
+        "docs/wireframes/mvp-tryggt-kop-och-salj/inkorg.html",
+        "docs/wireframes/mvp-tryggt-kop-och-salj/mejl.html",
+        "docs/wireframes/mvp-tryggt-kop-och-salj/andra-annons.html",
+        "docs/wireframes/mvp-tryggt-kop-och-salj/ta-bort-annons-dialog.html",
+        "docs/wireframes/mvp-tryggt-kop-och-salj/min-annons-aktiv.html",
+        "docs/wireframes/mvp-tryggt-kop-och-salj/min-annons-sald.html"
+      ],
+      "sequencing": "Before köp: the first story that sends a mejl builds the Notifieringar seam every later money flow uses."
+    },
+    {
+      "id": "S05",
+      "name": "Köpa med kvarhållen betalning",
+      "dependsOn": [
+        "S04"
+      ],
+      "status": "pending",
+      "fis": "s05-kopa-med-kvarhallen-betalning.md",
+      "completedTaskIds": [],
+      "scope": "A logged-in buyer chooses Köp on an aktiv annons, the annons becomes reserverad, the buyer pays in the betalsimulator, and when the betalning hålls kvar the annons becomes såld, the affär is created in kod utlämnad, the kod lämnas ut and the reklamationstid starts in one transaction. A misslyckad or avbruten betalning makes the annons aktiv again (path 5); a besked for an ended reservation is ignored. Covers FR6 except the reservationstid timeout (S06), FR7 (affärssidan, Mina köp, the seller's view of a såld annons, access control), FR13's 'betalningen hålls kvar' mejl, and FR14's payment simulator. Owns the Annonser→Affär seam: reservera annons, släpp reservation, markera såld and lämna ut koden only to Affär.",
+      "sourceRefs": [
+        "docs/specs/mvp-tryggt-kop-och-salj/prd.md#fr6-köpa-och-betala",
+        "docs/specs/mvp-tryggt-kop-och-salj/prd.md#fr7-affären-och-koden",
+        "docs/specs/mvp-tryggt-kop-och-salj/prd.md#fr13-notifieringar",
+        "docs/specs/mvp-tryggt-kop-och-salj/prd.md#fr14-testläge-simulatorer-och-inställningar",
+        "docs/specs/mvp-tryggt-kop-och-salj/prd.md#edge-cases",
+        "docs/specs/mvp-tryggt-kop-och-salj/prd.md#non-functional-requirements"
+      ],
+      "provenance": null,
+      "assetRefs": [
+        "docs/adrs/ADR-002-dotnet-blazor.md",
+        "docs/adrs/ADR-003-postgresql.md",
+        "docs/adrs/ADR-006-payment-simulator-webhook.md",
+        "docs/wireframes/mvp-tryggt-kop-och-salj/annons.html",
+        "docs/wireframes/mvp-tryggt-kop-och-salj/annons-inte-kopbar.html",
+        "docs/wireframes/mvp-tryggt-kop-och-salj/betalsimulator-betalning.html",
+        "docs/wireframes/mvp-tryggt-kop-och-salj/vantar-pa-besked.html",
+        "docs/wireframes/mvp-tryggt-kop-och-salj/betalning-ej-genomford.html",
+        "docs/wireframes/mvp-tryggt-kop-och-salj/mina-kop.html",
+        "docs/wireframes/mvp-tryggt-kop-och-salj/affar.html",
+        "docs/wireframes/mvp-tryggt-kop-och-salj/min-annons-sald.html"
+      ],
+      "sequencing": null
+    },
+    {
+      "id": "S06",
+      "name": "Övergiven betalning och reservationstid",
+      "dependsOn": [
+        "S05"
+      ],
+      "status": "pending",
+      "fis": "s06-overgiven-betalning-och-reservationstid.md",
+      "completedTaskIds": [],
+      "scope": "When no besked has come within the reservationstid, the poller first avbryter the betalning at the betalleverantör and, once the avbrott is confirmed, lets the reservation end and makes the annons aktiv again; if the betalleverantör answers that the betalning already hålls kvar, the affär is created as usual. The betalsimulator confirms an avbrott idempotently and then refuses a later 'lyckas' for that betalning. Covers FR6's reservationstid acceptance criteria, FR14's avbrott criterion and the edge case where the buyer chooses lyckas while the platform avbryter.",
+      "sourceRefs": [
+        "docs/specs/mvp-tryggt-kop-och-salj/prd.md#fr6-köpa-och-betala",
+        "docs/specs/mvp-tryggt-kop-och-salj/prd.md#fr14-testläge-simulatorer-och-inställningar",
+        "docs/specs/mvp-tryggt-kop-och-salj/prd.md#edge-cases",
+        "docs/specs/mvp-tryggt-kop-och-salj/prd.md#non-functional-requirements"
+      ],
+      "provenance": null,
+      "assetRefs": [
+        "docs/adrs/ADR-004-deadline-poller.md",
+        "docs/adrs/ADR-006-payment-simulator-webhook.md",
+        "docs/wireframes/mvp-tryggt-kop-och-salj/betalning-ej-genomford.html",
+        "docs/wireframes/mvp-tryggt-kop-och-salj/betalsimulator-besked.html"
+      ],
+      "sequencing": "After S05 and before S07: both extend the same skyddslager besked handling and poller registration, so they run in order."
+    },
+    {
+      "id": "S07",
+      "name": "Reklamationstid, bekräftelse och utbetalning",
+      "dependsOn": [
+        "S06"
+      ],
+      "status": "pending",
+      "fis": "s07-reklamationstid-bekraftelse-och-utbetalning.md",
+      "completedTaskIds": [],
+      "scope": "The buyer bekräftar during the reklamationstid and utbetalning is begärd directly (path 2), or the reklamationstid går ut without reklamation and the poller begär utbetalning (path 1); the betalsimulator confirms the utbetalning afterwards and the affär becomes utbetald. The buyer gets one påminnelse the påminnelsetid before the end, written in the same transaction as the affär's flag (ADR-008). Covers FR8, FR9, FR13's påminnelse and 'utbetalning genomförd' mejl, and FR14's utbetalning confirmation.",
+      "sourceRefs": [
+        "docs/specs/mvp-tryggt-kop-och-salj/prd.md#fr8-reklamationstid-bekräftelse-och-utbetalning",
+        "docs/specs/mvp-tryggt-kop-och-salj/prd.md#fr9-påminnelse-före-reklamationstidens-slut",
+        "docs/specs/mvp-tryggt-kop-och-salj/prd.md#fr13-notifieringar",
+        "docs/specs/mvp-tryggt-kop-och-salj/prd.md#fr14-testläge-simulatorer-och-inställningar",
+        "docs/specs/mvp-tryggt-kop-och-salj/prd.md#non-functional-requirements"
+      ],
+      "provenance": null,
+      "assetRefs": [
+        "docs/adrs/ADR-004-deadline-poller.md",
+        "docs/adrs/ADR-008-no-outbox-in-mvp.md",
+        "docs/wireframes/mvp-tryggt-kop-och-salj/affar.html",
+        "docs/wireframes/mvp-tryggt-kop-och-salj/bekrafta-dialog.html",
+        "docs/wireframes/mvp-tryggt-kop-och-salj/affar-avslutad.html",
+        "docs/wireframes/mvp-tryggt-kop-och-salj/min-annons-sald.html"
+      ],
+      "sequencing": null
+    },
+    {
+      "id": "S08",
+      "name": "Reklamation och reklamationsbeslut",
+      "dependsOn": [
+        "S07"
+      ],
+      "status": "pending",
+      "fis": "s08-reklamation-och-reklamationsbeslut.md",
+      "completedTaskIds": [],
+      "scope": "The buyer reklamerar with a fritext during the reklamationstid, which stops it and puts the affär in reklamation öppen; a reklamation received after the stored end is refused, decided in the same change as the expiry so only one applies. The plattformsägare sees open reklamationer oldest first and decides godkänd (återbetalning of the full price, affär återbetald, path 3) or avslagen (utbetalning, affär utbetald, path 4); the decision is final. Covers FR10, FR13's reklamation and beslut and 'återbetalning genomförd' mejl, FR14's återbetalning confirmation, and the NFR that a reklamation and the expiry never both apply.",
+      "sourceRefs": [
+        "docs/specs/mvp-tryggt-kop-och-salj/prd.md#fr10-reklamation-och-reklamationsbeslut",
+        "docs/specs/mvp-tryggt-kop-och-salj/prd.md#fr13-notifieringar",
+        "docs/specs/mvp-tryggt-kop-och-salj/prd.md#fr14-testläge-simulatorer-och-inställningar",
+        "docs/specs/mvp-tryggt-kop-och-salj/prd.md#edge-cases",
+        "docs/specs/mvp-tryggt-kop-och-salj/prd.md#non-functional-requirements"
+      ],
+      "provenance": null,
+      "assetRefs": [
+        "docs/wireframes/mvp-tryggt-kop-och-salj/reklamera.html",
+        "docs/wireframes/mvp-tryggt-kop-och-salj/affar-reklamation-oppen.html",
+        "docs/wireframes/mvp-tryggt-kop-och-salj/affar-avslutad.html",
+        "docs/wireframes/mvp-tryggt-kop-och-salj/reklamationer.html",
+        "docs/wireframes/mvp-tryggt-kop-och-salj/reklamation.html",
+        "docs/wireframes/mvp-tryggt-kop-och-salj/reklamationsbeslut-dialog.html",
+        "docs/wireframes/mvp-tryggt-kop-och-salj/plattformsagare.html"
+      ],
+      "sequencing": "After S07: the reklamation races the reklamationstid expiry S07 builds, on the same affär aggregate."
+    },
+    {
+      "id": "S09",
+      "name": "Spärr och borttagen handlare",
+      "dependsOn": [
+        "S08"
+      ],
+      "status": "pending",
+      "fis": "s09-sparr-och-borttagen-handlare.md",
+      "completedTaskIds": [],
+      "scope": "The plattformsägare spärrar a konto from Konton, an annons, an affär or a reklamation, and häver the spärr; a spärrat konto cannot ansöka om mottagarkonto or lägga upp annonser but can still log in and buy, and its aktiva annonser become borttagen. Removing a handlare stops offering it and sets its aktiva annonser to borttagen. Started affärer continue, and a reserverad annons whose betalning then fails becomes borttagen instead of aktiv. Sellers get the 'annons borttagen' mejl with the reason. Covers FR12, FR11's removal criteria, the spärr criteria of FR1, FR2 and FR3, FR13's events for spärr and borttagen handlare, and the matching edge cases. Owns the application service for spärr and handlare removal.",
+      "sourceRefs": [
+        "docs/specs/mvp-tryggt-kop-och-salj/prd.md#fr12-spärr",
+        "docs/specs/mvp-tryggt-kop-och-salj/prd.md#fr11-handlarlista",
+        "docs/specs/mvp-tryggt-kop-och-salj/prd.md#fr1-inloggning-med-bankid",
+        "docs/specs/mvp-tryggt-kop-och-salj/prd.md#fr2-ansökan-om-mottagarkonto",
+        "docs/specs/mvp-tryggt-kop-och-salj/prd.md#fr3-lägga-upp-annons",
+        "docs/specs/mvp-tryggt-kop-och-salj/prd.md#fr13-notifieringar",
+        "docs/specs/mvp-tryggt-kop-och-salj/prd.md#edge-cases",
+        "docs/specs/mvp-tryggt-kop-och-salj/prd.md#non-functional-requirements"
+      ],
+      "provenance": null,
+      "assetRefs": [
+        "docs/adrs/ADR-001-modular-monolith.md",
+        "docs/wireframes/mvp-tryggt-kop-och-salj/konton.html",
+        "docs/wireframes/mvp-tryggt-kop-och-salj/sparra-dialog.html",
+        "docs/wireframes/mvp-tryggt-kop-och-salj/sparrat-konto.html",
+        "docs/wireframes/mvp-tryggt-kop-och-salj/ta-bort-handlare-dialog.html",
+        "docs/wireframes/mvp-tryggt-kop-och-salj/handlarlista.html",
+        "docs/wireframes/mvp-tryggt-kop-och-salj/reklamation.html",
+        "docs/wireframes/mvp-tryggt-kop-och-salj/min-annons-sald.html"
+      ],
+      "sequencing": "Last of the domain stories: spärr is offered from the reklamation page (S08) and changes how a released reservation (S05, S06) ends."
+    },
+    {
+      "id": "S10",
+      "name": "Drift i Azure",
+      "dependsOn": [
+        "S09"
+      ],
+      "status": "pending",
+      "fis": "s10-drift-i-azure.md",
+      "completedTaskIds": [],
+      "scope": "Infrastructure as code (Bicep) for ADR-007, an App Service on Linux with one instance, Always On and WebSockets, and an Azure Database for PostgreSQL Flexible Server on the Burstable tier, both in Sweden Central, with secrets (kod and HMAC keys, plattformsägarlösenord, connection string, N and the other settings) as app settings, a health check endpoint, and a GitHub Actions workflow that builds, tests and deploys. Proved by build and lint checks; the developer runs the first real deploy against the Azure subscription.",
+      "sourceRefs": [
+        "docs/specs/mvp-tryggt-kop-och-salj/prd.md#in-scope",
+        "docs/specs/mvp-tryggt-kop-och-salj/prd.md#success-metrics"
+      ],
+      "provenance": null,
+      "assetRefs": [
+        "docs/adrs/ADR-007-azure-hosting.md",
+        "docs/adrs/ADR-005-kod-encryption.md",
+        "docs/adrs/ADR-009-test-stack.md"
+      ],
+      "sequencing": "Last: its test starts the app with only the template's settings, so it runs once every story has added its settings to the contract in sharedDecisions."
+    }
+  ]
+}

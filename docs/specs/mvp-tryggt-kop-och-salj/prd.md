@@ -41,7 +41,7 @@
 - **FR14: Testläge: simulatorer och inställningar** _(Must / P0)_ – BankID- och betalsimulatorer där testaren väljer utfall och e-post till en inkorg i appen; reklamationstid, påminnelsetid och reservationstid är inställningar.
 
 ### Scope Highlights
-- **In scope**: hela kedjan från BankID-inloggning och ansökan om mottagarkonto, via annons, reservation och kvarhållen betalning, till utbetalning eller återbetalning; reklamation, handlarlista och spärr; simulatorer för alla externa tjänster.
+- **In scope**: hela kedjan från BankID-inloggning och ansökan om mottagarkonto, via annons, reservation och kvarhållen betalning, till utbetalning eller återbetalning; reklamation, handlarlista och spärr; simulatorer för alla externa tjänster; drift i Azure så att testarna når appen.
 - **Out of scope**: plånboksfunktionerna i skisserna (ge bort, markera som använt, bjud in en vän), saldokontroll och säljarbetyg, avgift, riktiga pengar och riktigt BankID.
 - **MVP boundary**: hela kedjan i testläge, med en simulator bakom varje extern tjänst, så att varje väg genom affären kan gås igenom av testare.
 
@@ -94,6 +94,7 @@ North Star och de ledande indikatorerna i `docs/PRODUCT.md` går att räkna fram
 - Handlarlista och spärr för plattformsägaren, och ett eget lösenord för plattformsägarrollen.
 - Notifieringar via simulerad e-post.
 - Inställningar för reklamationstid (N), påminnelsetid och reservationstid.
+- Drift enligt ADR-007 (Azure App Service och Azure Database for PostgreSQL Flexible Server i Sweden Central, driftsättning med GitHub Actions), så att inbjudna testare når appen. Den första riktiga driftsättningen mot Azure-prenumerationen görs av utvecklaren.
 
 ### Out of Scope
 - Plånboksfunktionerna i skisserna: Mina presentkort som plånbok, ge bort till ett mobilnummer, skickade gåvor, markera som använt och bjud in en vän. Ingår inte i MVP:n.
@@ -170,7 +171,7 @@ Hela kedjan ovan i testläge, med en simulator bakom varje extern tjänst – de
 **Priority**: Must / P0
 
 #### FR3: Lägga upp annons
-**Description**: Säljaren väljer en handlare ur handlarlistan och anger saldo, pris, giltighetsdatum och kod. Annonsen blir `aktiv` direkt. En annons går bara att köpa så länge kortet gäller minst hela reklamationstiden (N), så att köparen alltid hinner kontrollera koden. Kortet gäller till och med slutet av giltighetsdatumet, svensk tid, och det är den tidpunkten som jämförs med N.
+**Description**: Säljaren väljer en handlare ur handlarlistan och anger saldo, pris, giltighetsdatum och kod. Annonsen blir `aktiv` direkt. En annons går bara att köpa så länge kortet gäller minst hela reklamationstiden (N), så att köparen alltid hinner kontrollera koden. Kortet gäller till och med slutet av giltighetsdatumet, svensk tid, och det är den tidpunkten som jämförs med N. Vid dubblettkontrollen räknas två koder som samma kod när de är lika efter att mellanslag och bindestreck har tagits bort, utan hänsyn till stora och små bokstäver: "abcd-1234 " och "ABCD1234" är samma kod.
 
 **Acceptance Criteria**:
 - [ ] Medan kontot har ett öppnat mottagarkonto och inte är spärrat, när säljaren skickar en giltig annons, ska plattformen skapa annonsen med status `aktiv`.
@@ -178,7 +179,7 @@ Hela kedjan ovan i testläge, med en simulator bakom varje extern tjänst – de
 - [ ] Om saldot inte är större än 0, ska plattformen neka och visa varför.
 - [ ] Om priset inte är större än 0 eller är större än saldot, ska plattformen neka och visa regeln att priset ska vara större än 0 och högst lika med saldot.
 - [ ] Om giltighetsdatumet ligger närmare i tiden än reklamationstiden (N), ska plattformen neka och visa att kortet måste gälla minst hela reklamationstiden.
-- [ ] Om samma kod hos samma handlare redan finns i en annons med status `aktiv`, `reserverad` eller `såld`, ska plattformen neka och visa att koden redan finns till salu eller är såld.
+- [ ] Om samma kod hos samma handlare redan finns i en annons med status `aktiv`, `reserverad` eller `såld`, där koderna jämförs utan mellanslag och bindestreck och utan hänsyn till stora och små bokstäver, ska plattformen neka och visa att koden redan finns till salu eller är såld.
 - [ ] Om ett obligatoriskt fält saknas, ska plattformen neka och markera fältet.
 - [ ] Plattformen ska bara erbjuda handlare som finns på handlarlistan.
 
@@ -235,6 +236,7 @@ Hela kedjan ovan i testläge, med en simulator bakom varje extern tjänst – de
 - [ ] Om ett besked gäller en reservation som redan har upphört, ska plattformen ignorera det.
 - [ ] Om inget besked har kommit när reservationstiden (15 minuter) har gått, ska plattformen först avbryta betalningen hos betalleverantören och, när avbrottet är bekräftat, låta reservationen upphöra och sätta annonsen till `aktiv` igen.
 - [ ] Om betalleverantören svarar att betalningen redan hålls kvar när plattformen försöker avbryta den, ska plattformen skapa affären som vanligt.
+- [ ] Om betalningen inte kan påbörjas hos betalleverantören efter att annonsen har reserverats, ska plattformen visa att betalningen inte kunde påbörjas och erbjuda Försök igen, där ett nytt Köp på köparens egen reservation påbörjar betalningen; påbörjas ingen betalning upphör reservationen som vanligt när reservationstiden har gått, och avbrottet hos betalleverantören gäller då reservationen även om ingen betalning finns.
 - [ ] Om samma besked från betalleverantören kommer flera gånger, ska plattformen behandla det som ett enda besked.
 
 **Inputs / Outputs**:
@@ -429,12 +431,13 @@ Hela kedjan ovan i testläge, med en simulator bakom varje extern tjänst – de
 | Två köpare väljer att köpa samma annons samtidigt | Den första reserverar annonsen; den andra ser att annonsen inte går att köpa just nu. | Den andra kan köpa om annonsen blir `aktiv` igen. |
 | Köparen väljer lyckas i betalsimulatorn medan plattformen avbryter betalningen efter reservationstiden | Hann betalningen hållas kvar skapas affären som vanligt. Annars nekar simulatorn betalningen, reservationen upphör och ingen affär skapas. | Köparen börjar om från annonsen om den är `aktiv`. |
 | Ett sent besked om misslyckad eller avbruten betalning kommer efter att reservationen har upphört och en annan köpare har reserverat annonsen | Beskedet ignoreras, och den nya reservationen påverkas inte. | – |
+| Betalningen kan inte påbörjas hos betalleverantören efter att annonsen har reserverats | Köparen ser att betalningen inte kunde påbörjas och erbjuds Försök igen. Påbörjas ingen betalning upphör reservationen när reservationstiden har gått, och annonsen blir `aktiv` igen (FR6). | Köparen väljer Försök igen; ett nytt Köp på den egna reservationen påbörjar betalningen. |
 | Säljaren ändrar annonsen medan en köpare tittar på den | Köparens försök att köpa nekas, och köparen ser de nya uppgifterna (FR6). | Köparen väljer Köp igen om de nya uppgifterna duger. |
 | Säljaren spärras eller handlaren tas bort medan annonsen är `reserverad` | Hålls betalningen kvar fortsätter affären som vanligt. Misslyckas eller avbryts betalningen blir annonsen `borttagen` i stället för `aktiv`. | Säljaren får mejl om att annonsen har tagits bort. |
 | Det blir mindre än N kvar till giltighetsdatumet medan annonsen är `reserverad` | Betalningen fullföljs; giltigheten kontrolleras när annonsen reserveras. | – |
 | Köparen reklamerar i samma ögonblick som reklamationstiden går ut | Bara en reklamation som tas emot före den sparade reklamationstidens slut gäller; annars gäller utgången (FR10). | Köparen ser utfallet på affären. |
 | Köparen bekräftar och reklamerar nästan samtidigt, före reklamationstidens slut | Det som sparas först gäller. | Köparen ser utfallet på affären. |
-| Säljaren ändrar koden till en kod som redan finns hos samma handlare i en annan annons | Ändringen nekas som vid upplägg. | Säljaren rättar koden. |
+| Säljaren ändrar koden till en kod som redan finns hos samma handlare i en annan annons, även om den bara skiljer sig i mellanslag, bindestreck eller stora och små bokstäver | Ändringen nekas som vid upplägg (FR3). | Säljaren rättar koden. |
 | Köparens konto spärras under en affär | Affären fortsätter; spärren gäller bara att lägga upp annonser. | – |
 | Plattformen startas om under en reservation eller reklamationstid | Tidsgränserna behandlas när plattformen är igång igen, inom 1 minut. | – |
 
@@ -460,7 +463,7 @@ Alla antaganden nedan är bekräftade av användaren:
 - Notifieringarna är de i FR13.
 - E-postadressen anges vid första inloggningen, eftersom BankID inte ger någon och notifieringar är e-post.
 - Säljare och köpare ser inte varandras identitet; bara plattformsägaren ser personnummer.
-- Dubblettkontrollen gäller samma kod hos samma handlare.
+- Dubblettkontrollen gäller samma kod hos samma handlare, jämförd utan mellanslag och bindestreck och utan hänsyn till stora och små bokstäver.
 - Saldo och pris anges i hela kronor.
 - Fritexten i en reklamation är högst 2000 tecken.
 - Bankkontot stannar hos betalleverantören; plattformen lagrar bara mottagarkontots status.
@@ -482,7 +485,7 @@ Alla antaganden nedan är bekräftade av användaren:
 
 ## Open Questions
 
-- Vilken avgränsad kontext äger säljarens mottagarkonto och dess status, och hur får Annonser veta om en spärr så att säljarens aktiva annonser tas bort? `docs/DOMAIN-MAP.md` har bara en fråga om spärrstatus från Konton.
+- Vilken avgränsad kontext äger säljarens mottagarkonto och dess status, och hur får Annonser veta om en spärr så att säljarens aktiva annonser tas bort? `docs/DOMAIN-MAP.md` har bara en fråga om spärrstatus från Konton. → Avgjort i ADR-010 (registreras): Konton äger mottagarkontots status, och betalleverantörens skyddslager (ACL) översätter beskeden och anropar Konton. Annonser frågar Konton om ett konto får lägga upp (öppnat mottagarkonto och inte spärrat). Spärr och borttagen handlare körs av en applikationstjänst som anropar Konton (eller Handlarlista) och Annonser i samma databastransaktion (ADR-001), så att Konton aldrig beror på Annonser.
 - Ska påminnelsen före reklamationstidens slut levereras med säker leverans (transaktionell outbox) redan i MVP:n, eftersom den skyddar köparens pengar? `docs/DOMAIN-MAP.md` väntar annars med outbox till live-temat. → Avgjort i [ADR-008](../../adrs/ADR-008-no-outbox-in-mvp.md): ingen outbox; påminnelsen och dess flagga i samma transaktion.
 - Hur många dagar ska N vara, och hur lång ska påminnelsetiden vara, i skarpt läge? (`docs/PRODUCT.md`, Open Questions; avgörs före live-temat.)
 - Area to revisit: misslyckad utbetalning eller återbetalning hos en riktig betalleverantör – skärps när leverantören väljs inför live-temat.
@@ -515,3 +518,5 @@ Alla antaganden nedan är bekräftade av användaren:
 | Varje betalbesked gäller en viss reservation, och reservationen upphör först när betalningen har avbrutits hos betalleverantören. | Inget sent besked kan göra en annons `aktiv` under en annan köpares reservation eller skapa en affär för en reservation som har upphört, och ingen ny pengarörelse behövs. | Ett sent besked om kvarhållen betalning ger pengarna tillbaka utan affär, vilket kräver en ny term. |
 | Reservationen nekas om annonsen har ändrats sedan köparen öppnade den. | Köparen ska veta vad hen får; korrekta saldon går före bekvämlighet. | Reservera med de nya uppgifterna utan att visa dem. |
 | Kortet gäller till och med slutet av giltighetsdatumet, svensk tid. | Giltighetsdatumet är ett datum men N kan vara minuter i testläge. | Början av giltighetsdatumet. |
+| Två koder räknas som samma kod när de är lika efter att mellanslag och bindestreck har tagits bort, utan hänsyn till stora och små bokstäver ("abcd-1234 " och "ABCD1234" är samma kod). | Blockerar fler dubbletter; säkerhet först. | Bara ta bort mellanslag runt koden och bortse från stora och små bokstäver; exakt likhet efter att mellanslag runt koden har tagits bort. |
+| Appen driftsätts enligt ADR-007 (Azure App Service och Azure Database for PostgreSQL Flexible Server i Sweden Central, GitHub Actions) inom MVP:n; den första riktiga driftsättningen görs av utvecklaren. | Testarna måste nå appen för att Success Metrics ska kunna uppnås. | Driften utanför planen. |
