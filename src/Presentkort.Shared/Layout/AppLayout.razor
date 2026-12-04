@@ -1,0 +1,62 @@
+@inherits LayoutComponentBase
+@inject NavigationManager Navigation
+@{ var active = ActiveTab; }
+
+<header class="appbar">
+    <span class="appbar-back"><SectionOutlet SectionName="@PageHeader.BackSection" /></span>
+    <span class="appbar-title"><SectionOutlet SectionName="@PageHeader.TitleSection" /></span>
+    <nav class="topnav" aria-label="Navigering">
+        @foreach (var tab in Tabs)
+        {
+            <a href="@tab.Path" class="@(tab == active ? "active" : null)" aria-current="@(tab == active ? "page" : null)">@tab.Label</a>
+        }
+    </nav>
+    <span class="appbar-action"></span>
+</header>
+<TestModeBanner />
+<main class="page">
+    @Body
+</main>
+<nav class="bottomnav" aria-label="Navigering">
+    @foreach (var tab in Tabs)
+    {
+        <a href="@tab.Path" class="@(tab == active ? "active" : null)" aria-current="@(tab == active ? "page" : null)">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="@tab.Icon" /></svg>
+            <span>@tab.Label</span>
+        </a>
+    }
+</nav>
+
+@code {
+    private sealed record Tab(string Label, string Path, string Icon, string[] Pages);
+
+    private static readonly Tab[] Tabs =
+    [
+        new("Annonser", "/", "M4 5h16v4H4zM4 11h16v4H4zM4 17h10v3H4z", ["/listings"]),
+        new("Mina köp", "/my-purchases", "M6 7h12l-1 13H7zM9 7a3 3 0 0 1 6 0", ["/my-purchases", "/deals"]),
+        new("Sälj", "/my-listings", "M11 4h2v16h-2zM4 11h16v2H4z", ["/my-listings", "/listings/new"]),
+        new("Inkorg", "/inbox", "M3 6h18v12H3zM3 6l9 7 9-7", ["/inbox"]),
+        new("Mer", "/more", "M5 11h3v3H5zM10.5 11h3v3h-3zM16 11h3v3h-3z",
+            ["/more", "/login", "/create-account", "/platform-owner", "/access-denied"]),
+    ];
+
+    /// <summary>The tab whose page gives the longest match on the start of the path, so that /listings/new belongs to the sell tab.</summary>
+    private Tab? ActiveTab
+    {
+        get
+        {
+            var path = "/" + Navigation.ToBaseRelativePath(Navigation.Uri).Split('?', '#')[0].TrimEnd('/');
+            if (path == "/")
+            {
+                return Tabs[0];
+            }
+
+            return Tabs
+                .SelectMany(t => t.Pages, (tab, page) => (tab, page))
+                .Where(t => path == t.page || path.StartsWith(t.page + "/", StringComparison.Ordinal))
+                .OrderByDescending(t => t.page.Length)
+                .Select(t => t.tab)
+                .FirstOrDefault();
+        }
+    }
+}

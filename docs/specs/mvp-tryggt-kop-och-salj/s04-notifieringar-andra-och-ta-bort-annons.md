@@ -101,10 +101,10 @@
 ## Scope & Boundaries
 
 ### Work Areas
-- Notifieringar module: the public notify function, its deduplication table, and its e-post skyddslager.
-- E-post-simulator module: inkorg storage per konto with read state, the Inkorg and Mejl pages, and the unread count Konton's Mer reads.
-- Konton's Mer page: the Inkorg row.
-- Annonser: ändra and ta bort with the borttagen reason, the Ändra annons page, the Ta bort dialog, Min annons's Ändra and Ta bort actions and its Reserverad and Borttagen variants, and the giltighetsdatum deadline handler registered in story S02's poller.
+- Notifieringar module (`Presentkort.Notifications`): the public notify function, its deduplication table, and its e-post skyddslager.
+- E-post-simulator module (`Presentkort.Simulators.Email`): inkorg storage per konto with read state, the Inkorg (`/inbox`, the tab story S01's navigation already links to) and Mejl (`/inbox/{id}`) pages, and the unread count Konton's Mer reads.
+- Konton's Mer page (`Presentkort.Accounts`, `/more`): the Inkorg row.
+- Annonser (`Presentkort.Listings`): ändra and ta bort with the borttagen reason, the Ändra annons page (`/my-listings/{id}/edit`), the Ta bort dialog, Min annons's Ändra and Ta bort actions and its Reserverad and Borttagen variants, and the giltighetsdatum deadline handler registered in story S02's poller.
 - Test suites: Notifieringar integration tests, the kod guard fixture, E2E tests for Inkorg, Ändra and Ta bort.
 
 ### What We're NOT Doing
@@ -120,7 +120,7 @@
 
 ## Architecture Decision
 
-**Approach**: Notifieringar exposes one public function taking mottagarens konto, händelsetyp, dedupliceringsnyckel, ämne, text, länk and länktext. It reserves the (mottagare, nyckel) pair in its own table with an insert that does nothing on conflict and, only when it inserted, looks up the recipient's e-postadress through Konton's public function and delivers through its e-post skyddslager to the e-post-simulator's public deliver function, which stores the mejl in that konto's inkorg. Both writes join the open unit of work when the caller has one (story S07's påminnelse) and otherwise run in their own; every other caller commits its change first and then notifies. Annonser keeps a borttagen reason beside the status, and its deadline handler takes each aktiv annons past the giltighet threshold with a conditional update in its own transaction, commits, then notifies.
+**Approach**: Notifieringar exposes one public function taking mottagarens konto, händelsetyp, dedupliceringsnyckel, ämne, text, länk and länktext. It reserves the (mottagare, nyckel) pair in its own table with an insert that does nothing on conflict and, only when it inserted, looks up the recipient's e-postadress through Konton's public function and delivers through its e-post skyddslager to the e-post-simulator's public deliver function, which stores the mejl in that konto's inkorg. Both writes join the open unit of work when the caller has one (story S07's påminnelse) and otherwise run in their own; every other caller commits its change first and then notifies. Annonser keeps a borttagen reason beside the status, and its deadline handler takes each aktiv annons past the giltighet threshold with a conditional update in its own transaction, commits, then notifies. Code names (ADR-011): the function is `INotifications.NotifyAsync(recipientAccountId, eventType, deduplicationKey, subject, body, link, linkText)`; the deduplication table is `notifications_notification` and the inkorg table `email_simulator_email`, with mejl → `Email` and inkorg → `Inbox`; this story's händelsetyp is `ListingRemoved`; the borttagen reason is stored as `RemovalReason` with `BySeller` ("Borttagen av dig") and `ValidityTooShort` ("Borttagen: kortet gäller inte längre hela reklamationstiden"); the kod guard fixture is `GiftCardCodeGuard` in `tests/Presentkort.Tests/TestHost/`.
 **Why this over the floor**: The floor, writing inkorg rows directly from each module, is ruled out by ADR-001 (modules reach each other only through public functions) and by FR13's "Om samma händelse behandlas flera gånger, ska plattformen skicka mejlet en gång", which needs one place that deduplicates.
 
 ASSUMPTION: Deduplication is per (mottagare, nyckel), so one händelse keyed by affär or annons plus händelsetyp reaches buyer and seller once each – a reading that keys on nyckel alone would need a händelsetyp per recipient in every later story.
@@ -139,38 +139,45 @@ ASSUMPTION: The caller passes the länktext ("Öppna affären", "Öppna annonsen
 ### Implementation Tasks
 
 - **TI01** Notifieringar's public notify function delivers a mejl to the recipient's inkorg at most once per (mottagare, nyckel), also under concurrent calls, and joins an open unit of work or runs its own, per the Architecture Decision.
-  - Pattern: the shared unit of work and Konton's konto-by-id function from story S01; a unique index on (mottagare, nyckel).
-  - **Verify**: `tests/Presentkort.Tests/Notifieringar/NotifieringTests.cs#SammaHandelseGerEttMejl` – scenario S10's three cases, the concurrent one with two parallel calls on a real PostgreSQL; `tests/Presentkort.Tests/Notifieringar/NotifieringTests.cs#MejlITransaktionSomRullasTillbaka` – scenario S11, including that a later notification with the rolled-back key is delivered.
+  - Pattern: the shared `UnitOfWork` (`Presentkort.Shared.Persistence`) and Konton's `IAccounts.GetAccountDetailsAsync` (name and e-postadress by konto id) from story S01; a unique index on (mottagare, nyckel).
+  - **Verify**: `tests/Presentkort.Tests/Notifications/NotificationTests.cs#SameEventGivesOneEmail` – scenario S10's three cases, the concurrent one with two parallel calls on a real PostgreSQL; `tests/Presentkort.Tests/Notifications/NotificationTests.cs#EmailInRolledBackTransactionDoesNotExist` – scenario S11, including that a later notification with the rolled-back key is delivered.
   - **SATISFIES**: S10, S11
 
 - **TI02** The Inkorg and Mejl pages show the logged-in konto's mejl per scenario S08 and the wireframes, mark a mejl read when it is opened, refuse anyone else's, and Mer's Inkorg row shows the unread count. Depends on TI01.
   - ASSUMPTION: An unread count of one reads "1 oläst" – the wireframe shows only the plural.
-  - **Verify**: `tests/Presentkort.E2E/InkorgTests.cs#InkorgVisarKontotsMejl` – scenario S08 at 360 px with mejl seeded through TI01's function; `tests/Presentkort.E2E/InkorgTests.cs#InkorgOchMejlArPrivata` – scenario S09, including that Sara's mejl is still unread afterwards.
+  - **Verify**: `tests/Presentkort.E2E/InboxTests.cs#InboxShowsAccountsEmail` – scenario S08 at 360 px with mejl seeded through TI01's function; `tests/Presentkort.E2E/InboxTests.cs#InboxAndEmailArePrivate` – scenario S09, including that Sara's mejl is still unread afterwards.
   - **SATISFIES**: S08, S09
 
 - **TI03** The kod guard fixture captures every log category at Trace in the integration host and sweeps captured log lines, exception text and all inkorg rows for a given set of kods, as written and normalized per the shared normalization rule. Depends on TI01.
-  - **Verify**: `tests/Presentkort.Tests/Kodvakt/KodvaktTests.cs#HittarKodenILoggOchMejl` – the fixture fails when a planted log line or inkorg row contains a kod in either form and passes when none does.
+  - **Verify**: `tests/Presentkort.Tests/Notifications/GiftCardCodeGuardTests.cs#FindsCodeInLogsAndEmail` – the fixture fails when a planted log line or inkorg row contains a kod in either form and passes when none does.
   - **SATISFIES**: SC01
 
 - **TI04** Ändra annons saves pris, saldo, giltighetsdatum and kod of the seller's aktiv annons after story S03's field, giltighet and duplicate checks (the annons itself excluded), re-encrypts a changed kod with a new HMAC, records when it changed, never changes the handlare, and returns to Min annons with the snackbar; Min annons offers Ändra while aktiv.
   - Pattern: story S03's lägga upp form, validation and kod protection.
   - ASSUMPTION: A change does not move the annons in the annonslista, which stays newest-first by when it was created – ordering by last change would make an edited annons look new.
-  - **Verify**: `tests/Presentkort.E2E/AndraAnnonsTests.cs#SaljarenAndrarPrisOchKod` – scenario S01, the new kod read back on Min annons and the list order unchanged; `tests/Presentkort.Tests/Annonser/AndraAnnonsTests.cs#AndringNekasAvSammaRegler` – each case in scenario S02 leaves the stored annons unchanged and returns the field's message; `tests/Presentkort.Tests/Annonser/AndraAnnonsTests.cs#AndradKodSomRedanFinnsNekas` – scenario S03's three cases; `tests/Presentkort.Tests/Annonser/AndraAnnonsTests.cs#HandlarenGarInteAttAndra` – scenario S04's posted handlare is ignored; `tests/Presentkort.E2E/AndraAnnonsTests.cs#HandlarenVisasSomText` – scenario S04's page.
+  - **Verify**: `tests/Presentkort.E2E/EditListingTests.cs#SellerChangesPriceAndCode` – scenario S01, the new kod read back on Min annons and the list order unchanged; `tests/Presentkort.Tests/Listings/EditListingTests.cs#EditRefusedBySameRules` – each case in scenario S02 leaves the stored annons unchanged and returns the field's message; `tests/Presentkort.Tests/Listings/EditListingTests.cs#ChangedCodeThatAlreadyExistsRefused` – scenario S03's three cases; `tests/Presentkort.Tests/Listings/EditListingTests.cs#MerchantCannotBeChanged` – scenario S04's posted handlare is ignored; `tests/Presentkort.E2E/EditListingTests.cs#MerchantShownAsText` – scenario S04's page.
   - **SATISFIES**: S01, S02, S03, S04
 
-- **TI05** Ta bort on Min annons opens the confirmation dialog; confirming sets the seller's aktiv annons to borttagen with the reason "av säljaren" and returns to Mina annonser, and Min annons shows the Borttagen variant with its reason. Depends on TI04.
-  - **Verify**: `tests/Presentkort.E2E/TaBortAnnonsTests.cs#SaljarenTarBortAktivAnnons` – scenario S05, including Avbryt, the absence from the annonslista, and an empty inkorg for Sara.
+- **TI05** Ta bort on Min annons opens the confirmation dialog; confirming sets the seller's aktiv annons to borttagen with the reason `BySeller` and returns to Mina annonser, and Min annons shows the Borttagen variant with its reason. Depends on TI04.
+  - **Verify**: `tests/Presentkort.E2E/RemoveListingTests.cs#SellerRemovesActiveListing` – scenario S05, including Avbryt, the absence from the annonslista, and an empty inkorg for Sara.
   - **SATISFIES**: S05
 
 - **TI06** Ändring and borttagning apply only through an update conditioned on status aktiv and the seller's ownership; a non-aktiv annons sends its seller to Min annons, and this task builds Min annons's Reserverad variant with no actions (story S05 extends the same page with the Såld variant); another konto gets not-found. Depends on TI04, TI05.
-  - **Verify**: `tests/Presentkort.Tests/Annonser/AndraOchTaBortSkyddTests.cs#AnnonsSomInteArAktivGarInteAttAndra` – each status of scenario S06, set in the test's arrange step, refuses ändring and borttagning with nothing stored; `tests/Presentkort.Tests/Annonser/AndraOchTaBortSkyddTests.cs#StatusAndradEfterLaddningVinner` – a status set to reserverad between loading the form and saving leaves the save without effect; `tests/Presentkort.E2E/AndraAnnonsTests.cs#AnnanSaljaresAnnons` – scenario S06's Karl gets not-found and the page source holds no kod, and Sara's reserverad annons shows the Reserverad text without Ändra or Ta bort.
+  - **Verify**: `tests/Presentkort.Tests/Listings/EditAndRemoveGuardTests.cs#ListingNotActiveCannotBeChanged` – each status of scenario S06, set in the test's arrange step, refuses ändring and borttagning with nothing stored; `tests/Presentkort.Tests/Listings/EditAndRemoveGuardTests.cs#StatusChangedAfterLoadWins` – a status set to reserverad between loading the form and saving leaves the save without effect; `tests/Presentkort.E2E/EditListingTests.cs#OtherSellersListing` – scenario S06's Karl gets not-found and the page source holds no kod, and Sara's reserverad annons shows the Reserverad text without Ändra or Ta bort.
   - **SATISFIES**: S06, SC02
 
-- **TI07** A deadline handler registered in story S02's poller sets each aktiv annons with less than N left of its giltighetsdatum to borttagen with the reason "giltighetsdatum", one row per transaction with a conditional update, then notifies the seller with the key annons plus 'annons borttagen'; the giltighet column is indexed. Depends on TI01, TI05.
+- **TI07** A deadline handler registered in story S02's poller sets each aktiv annons with less than N left of its giltighetsdatum to borttagen with the reason `ValidityTooShort`, one row per transaction with a conditional update, then notifies the seller with the key annons plus händelsetyp `ListingRemoved`; the giltighet column is indexed. Depends on TI01, TI05.
   - ASSUMPTION: The mejl reads ämne "Annonsen har tagits bort" and text "Din annons för {handlare} ({pris} kr) har tagits bort: kortet gäller inte längre hela reklamationstiden.", with länktext "Öppna annonsen" – a wording from the user replaces the strings.
-  - **Verify**: `tests/Presentkort.Tests/Annonser/GiltighetTests.cs#AnnonsSomInteGallerHelaReklamationstidenTasBort` – scenario S07 with a fake clock on the real host and PostgreSQL: the boundary at 23:49:59 and 23:50:01, the reserverad annons untouched, exactly one mejl with the reason and link after two poller passes, and a host started after the deadline removing it on its first pass.
+  - **Verify**: `tests/Presentkort.Tests/Listings/ValidityTests.cs#ListingNotCoveringComplaintPeriodIsRemoved` – scenario S07 with a fake clock on the real host and PostgreSQL: the boundary at 23:49:59 and 23:50:01, the reserverad annons untouched, exactly one mejl with the reason and link after two poller passes, and a host started after the deadline removing it on its first pass.
   - **SATISFIES**: S07
 
 - **TI08** The flows of scenario S12 run under the kod guard and leave no kod in any mejl or log. Depends on TI03, TI04, TI05, TI07.
-  - **Verify**: `tests/Presentkort.Tests/Kodvakt/KodenSynsAldrigTests.cs#AndraTaBortOchGiltighetLamnarIngenKod` – scenario S12's flows run through the app's endpoints and the poller, then TI03's fixture passes for all three kods.
+  - **Verify**: `tests/Presentkort.Tests/Listings/CodeNeverShownTests.cs#EditRemoveAndExpiryLeaveNoCode` – scenario S12's flows run through the app's endpoints and the poller, then TI03's fixture passes for all three kods.
   - **SATISFIES**: S12
+
+
+## Implementation Observations
+
+#### Notes
+
+- Code names translated to English per ADR-011 (plan sharedDecision "Namn i koden (ADR-011)") before execution; scope unchanged.

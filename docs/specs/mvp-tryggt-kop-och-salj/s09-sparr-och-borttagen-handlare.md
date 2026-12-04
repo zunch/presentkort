@@ -44,7 +44,7 @@
 
 - **S03 [OC02] Spärrat konto får inte ansöka eller lägga upp**
   - **Given** a spärrat konto without mottagarkonto, and another spärrat konto with an öppnat mottagarkonto
-  - **When** each chooses Sälj and then Lägg upp annons (`/annonser/ny`), opens Mottagarkonto, and submits the Lägg upp annons form or the ansökan om mottagarkonto directly
+  - **When** each chooses Sälj and then Lägg upp annons (`/listings/new`), opens Mottagarkonto, and submits the Lägg upp annons form or the ansökan om mottagarkonto directly
   - **Then** Sälj opens Mina annonser as for any konto; Lägg upp annons and Mottagarkonto each show the Spärrat konto page, "Kontot får inte lägga upp annonser" with "Till annonserna", instead of the form or any ansökan; Lägg upp annons never redirects the first to Mottagarkonto; and the direct submissions are refused with no annons and no ansökan stored
 
 - **S04 [OC02,OC04] Spärrat konto loggar in, köper och fortsätter sina affärer**
@@ -90,7 +90,7 @@
 
 ## Structural Criteria
 
-- **SC01** Konton depends on neither Annonser nor Affär: spärr, häv spärr and handlare removal run in an application service outside Konton that calls Konton's and Annonser's public functions (plan `sharedDecisions`, ADR-001).
+- **SC01** Konton (`Presentkort.Accounts`) depends on neither Annonser nor Affär (`Presentkort.Listings`, `Presentkort.Deals`): spärr, häv spärr and handlare removal run in an application service outside Konton that calls Konton's and Annonser's public functions (plan `sharedDecisions`, ADR-001).
 - **SC02** Each spärr and each handlare removal commits the spärr (or the handlare's removal) and its annonser's `borttagen` together or not at all, and its mejl are sent only after that commit.
 
 
@@ -99,7 +99,7 @@
 ### Work Areas
 - Konton: spärr on the konto (tidpunkt, hävd tidpunkt) with migration; public functions to spärra, häva and ask whether a konto is spärrat; the "får lägga upp" query and the ansökan om mottagarkonto refuse a spärrat konto.
 - Annonser: removal of a säljare's or a handlare's aktiva annonser with a reason; handlare off and back on the list; Lägg upp annons offering and accepting only handlare on the list; the release of a reservation ending in `borttagen`; Min annons reasons.
-- Application service for spärr, häv spärr and handlare removal (web host), and the release path's mejl.
+- Application service `BlockAndMerchantService` for spärr, häv spärr and handlare removal (web host, `Presentkort.Web`), and the release path's mejl.
 - Pages: Konton och spärr, spärr confirmation, Spärrat konto, Ta bort handlare confirmation, Spärra säljaren on annons, affär and reklamation pages, the plattformsägare startsida's Konton och spärr row.
 - Tests in `tests/Presentkort.Tests` and `tests/Presentkort.E2E`.
 
@@ -113,7 +113,7 @@
 
 ## Architecture Decision
 
-**Approach**: A `Spärr och handlare` application service in the web host owns the transaction: it calls Konton (spärra, häva) or Annonser's handlarlista (ta bort) and then Annonser (ta bort aktiva annonser för säljare or handlare, with reason) in one unit of work, then calls story S04's notification function per removed annons after commit. The release of a reservation (story S05's släpp reservation, used by stories S05 and S06) decides `aktiv` or `borttagen` at release time from the current state: säljare spärrat (Konton's query) or handlare off the list. The plan's shared decisions are the decision for this seam, and ADR-010 records them.
+**Approach**: A `BlockAndMerchantService` application service in the web host (`Presentkort.Web`) owns the transaction: it calls Konton (spärra, häva) or Annonser's handlarlista (ta bort) and then Annonser (ta bort aktiva annonser för säljare or handlare, with reason) in one unit of work, then calls story S04's notification function per removed annons after commit. The release of a reservation (story S05's släpp reservation, used by stories S05 and S06) decides `aktiv` or `borttagen` at release time from the current state: säljare spärrat (Konton's query) or handlare off the list. The plan's shared decisions are the decision for this seam, and ADR-010 records them.
 **Why this over the floor**: The floor, a Konton function that also removes annonser, is ruled out by the plan's shared decision "Konton beror aldrig på Annonser" and ADR-001's single transaction, which a post-commit event would break.
 
 ASSUMPTION: A reserverad annons's end state is decided from the state at release, not flagged at spärr time, so a spärr hävd before the betalning fails lets the annons return to `aktiv` – a requirement that the spärr at reservation time decides would need a flag on the reservation.
@@ -130,39 +130,46 @@ ASSUMPTION: A reserverad annons's end state is decided from the state at release
 ### Implementation Tasks
 
 - **TI01** Konton stores a spärr with its tidpunkt and hävd tidpunkt, offers spärra (a no-op for an already spärrat konto), häva and "är spärrat", and story S02's "får lägga upp" query and ansökan om mottagarkonto refuse a spärrat konto.
-  - **Verify**: `tests/Presentkort.Tests/Konton/SparrTests.cs#SparraHavaOchFarLaggaUpp` – spärra twice gives one spärr, "får lägga upp" is false while spärrat with an öppnat mottagarkonto and true after häva, and an ansökan for a spärrat konto is refused with nothing stored.
+  - **Verify**: `tests/Presentkort.Tests/Accounts/BlockTests.cs#BlockUnblockAndMayPublish` – spärra twice gives one spärr, "får lägga upp" is false while spärrat with an öppnat mottagarkonto and true after häva, and an ansökan for a spärrat konto is refused with nothing stored.
   - **SATISFIES**: S03, S05
 
-- **TI02** Annonser sets a säljare's or a handlare's `aktiv` annonser to `borttagen` with reason spärr or borttagen handlare and returns them, leaving `reserverad` and `såld` annonser alone; handlarlista removal takes the handlare off the list, re-adding the same name puts it back without restoring annonser, and Lägg upp annons offers and accepts only handlare on the list. Depends on TI01.
-  - **Verify**: `tests/Presentkort.Tests/Annonser/BorttagningTests.cs#TarBaraBortAktivaAnnonserMedOrsak` – only aktiva annonser change, each with its reason; `tests/Presentkort.Tests/Annonser/HandlarlistaTests.cs#BorttagenHandlareKanInteValjasOchLaggsTillIgen` – scenario S07's refusal and scenario S08's re-add.
+- **TI02** Annonser sets a säljare's or a handlare's `aktiv` annonser to `borttagen` with reason spärr or borttagen handlare (story S04's `RemovalReason` gains `Blocked` and `MerchantRemoved`) and returns them, leaving `reserverad` and `såld` annonser alone; handlarlista removal takes the handlare off the list, re-adding the same name puts it back without restoring annonser, and Lägg upp annons offers and accepts only handlare on the list. Depends on TI01.
+  - **Verify**: `tests/Presentkort.Tests/Listings/RemovalTests.cs#RemovesOnlyActiveListingsWithReason` – only aktiva annonser change, each with its reason; `tests/Presentkort.Tests/Listings/MerchantListTests.cs#RemovedMerchantCannotBeChosenAndIsAddedAgain` – scenario S07's refusal and scenario S08's re-add.
   - **SATISFIES**: S07, S08
 
 - **TI03** The application service spärrar, häver and removes a handlare in one transaction and sends one "annons borttagen" mejl per removed annons with its reason after commit. Depends on TI02; follows story S04's notification function.
-  - **Verify**: `tests/Presentkort.Tests/Sparr/SparrOchHandlareTjanstTests.cs#AllaEllerIngenAndringOchMejlEfterCommit` – a failure injected after the annonser change leaves the spärr and the annonser unchanged and no mejl; a commit gives one mejl per annons with the reason and no kod; `tests/Presentkort.Tests/Arkitektur/ModulgranserTests.cs#ModulerBerorBaraPaVarandrasPublikaFunktioner` – still passes, with Konton not referencing Annonser or Affär.
+  - **Verify**: `tests/Presentkort.Tests/Accounts/BlockAndMerchantServiceTests.cs#AllOrNoChangeAndEmailAfterCommit` – a failure injected after the annonser change leaves the spärr and the annonser unchanged and no mejl; a commit gives one mejl per annons with the reason and no kod; `tests/Presentkort.Tests/Architecture/ModuleBoundaryTests.cs#ModulesDependOnlyOnEachOthersPublicFunctions` – still passes, with Konton not referencing Annonser or Affär.
   - **SATISFIES**: SC01, SC02
 
 - **TI04** Ending a reservation makes the annons `borttagen` with the spärr or handlare reason when the säljare is spärrat or the handlare is off the list, and sends the säljare's mejl after commit, for both the misslyckad or avbruten besked and the reservationstid avbrott; a kvarhållen betalning is unaffected. Depends on TI03.
-  - **Verify**: `tests/Presentkort.Tests/Affar/ReservationEfterSparrTests.cs#MisslyckadBetalningGerBorttagen` – scenario S09's three cases through the webhook (besked delivered twice) and the poller, with one mejl each; `tests/Presentkort.Tests/Affar/ReservationEfterSparrTests.cs#KvarhallenBetalningGerAffar` – scenario S10.
+  - **Verify**: `tests/Presentkort.Tests/Deals/ReservationAfterBlockTests.cs#FailedPaymentGivesRemoved` – scenario S09's three cases through the webhook (besked delivered twice) and the poller, with one mejl each; `tests/Presentkort.Tests/Deals/ReservationAfterBlockTests.cs#HeldPaymentGivesDeal` – scenario S10.
   - **SATISFIES**: S09, S10
 
-- **TI05** A spärrat konto opening Lägg upp annons at `/annonser/ny` (story S02's gate) or the Mottagarkonto page sees the Spärrat konto page from `sparrat-konto.html` before any mottagarkonto redirect or ansökan, Sälj still opens Mina annonser, and direct submissions are refused. Depends on TI01.
-  - **Verify**: `tests/Presentkort.E2E/SparrTests.cs#SparratKontoFarInteAnsokaEllerLaggaUpp` – every Then clause of scenario S03.
+- **TI05** A spärrat konto opening Lägg upp annons at `/listings/new` (story S02's gate) or the Mottagarkonto page sees the Spärrat konto page from `sparrat-konto.html` before any mottagarkonto redirect or ansökan, Sälj still opens Mina annonser, and direct submissions are refused. Depends on TI01.
+  - **Verify**: `tests/Presentkort.E2E/BlockTests.cs#BlockedAccountCannotApplyOrPublish` – every Then clause of scenario S03.
   - **SATISFIES**: S03
 
 - **TI06** Konton och spärr lists konton with namn, personnummer, e-postadress, aktiva annonser, affärer and spärr status, filtered by the search, with Spärra (through the confirmation from `sparra-dialog.html`) or Häv spärr; the plattformsägare startsida links to it with the number spärrade. Depends on TI03.
-  - **Verify**: `tests/Presentkort.E2E/SparrTests.cs#SparrFranKontonTarBortAktivaAnnonser` – every Then clause of scenario S01, run against the app on Kestrel with a real PostgreSQL; `tests/Presentkort.E2E/SparrTests.cs#HavSparr` – scenario S05.
+  - **Verify**: `tests/Presentkort.E2E/BlockTests.cs#BlockFromAccountsRemovesActiveListings` – every Then clause of scenario S01, run against the app on Kestrel with a real PostgreSQL; `tests/Presentkort.E2E/BlockTests.cs#Unblock` – scenario S05.
   - **SATISFIES**: S01, S05
 
 - **TI07** The annons, affär and reklamation pages offer Spärra säljaren to the plattformsägarroll only, opening the same confirmation, and the action is not offered for a spärrat säljare. Depends on TI06.
   - ASSUMPTION: Spärra on an affär targets its säljare, as on the reklamation page – a requirement to spärra the köpare from an affär adds a second action.
   - ASSUMPTION: No wireframe shows the action on the annons and affär pages; it is a link below the page's content like the reklamation page's "Separat åtgärd" – a wireframe for them changes only placement.
-  - **Verify**: `tests/Presentkort.E2E/SparrTests.cs#SparraFranAnnonsAffarOchReklamation` – scenario S02, including the stale confirmation; `tests/Presentkort.Tests/Sparr/BehorighetTests.cs#BaraPlattformsagarenSparrarOchTarBortHandlare` – scenario S11 for every spärr, häv and handlare-removal endpoint.
+  - **Verify**: `tests/Presentkort.E2E/BlockTests.cs#BlockFromListingDealAndComplaint` – scenario S02, including the stale confirmation; `tests/Presentkort.Tests/Accounts/BlockAuthorizationTests.cs#OnlyPlatformOwnerBlocksAndRemovesMerchants` – scenario S11 for every spärr, häv and handlare-removal endpoint.
   - **SATISFIES**: S02, S11
 
 - **TI08** The handlarlista offers Ta bort with the confirmation from `ta-bort-handlare-dialog.html`, counting the handlare's aktiva annonser when it opens. Depends on TI03.
-  - **Verify**: `tests/Presentkort.E2E/HandlareTests.cs#TaBortHandlare` – every Then clause of scenario S06 at 360 px, including the Min annons reason.
+  - **Verify**: `tests/Presentkort.E2E/MerchantListTests.cs#RemoveMerchant` – every Then clause of scenario S06 at 360 px, including the Min annons reason.
   - **SATISFIES**: S06
 
 - **TI09** A spärrat konto logs in, buys and continues its affärer as in scenario S04. Depends on TI01.
-  - **Verify**: `tests/Presentkort.E2E/SparrTests.cs#SparratKontoLoggarInKoperOchFortsatter` – every Then clause of scenario S04.
+  - **Verify**: `tests/Presentkort.E2E/BlockTests.cs#BlockedAccountLogsInBuysAndContinues` – every Then clause of scenario S04.
   - **SATISFIES**: S04
+
+
+## Implementation Observations
+
+#### Notes
+
+- Code names translated to English per ADR-011 (plan sharedDecision "Namn i koden (ADR-011)") before execution; scope unchanged.

@@ -35,8 +35,8 @@
 
 - **S02 [OC01] Ansökan pågår erbjuder ingen ny ansökan**
   - **Given** Sara's latest ansökan has status ansökt
-  - **When** she opens Mottagarkonto, opens Lägg upp annons at `/annonser/ny`, and opens Mer
-  - **Then** Mottagarkonto shows "Ansökan pågår" and "Betalleverantören behandlar din ansökan." with no Ansök action, `/annonser/ny` sends her to Mottagarkonto, Mer shows status Väntar, and Konton reports that the konto inte får lägga upp
+  - **When** she opens Mottagarkonto, opens Lägg upp annons at `/listings/new`, and opens Mer
+  - **Then** Mottagarkonto shows "Ansökan pågår" and "Betalleverantören behandlar din ansökan." with no Ansök action, `/listings/new` sends her to Mottagarkonto, Mer shows status Väntar, and Konton reports that the konto inte får lägga upp
 
 - **S03 [OC02] Nekat mottagarkonto och ny ansökan**
   - **Given** Sara has applied and chosen Nekat in the betalsimulator
@@ -70,8 +70,8 @@
 
 - **S09 [OC01] Utloggad besökare skickas till inloggningen**
   - **Given** a logged-out visitor
-  - **When** the visitor opens Mottagarkonto or Lägg upp annons at `/annonser/ny` by its address
-  - **Then** the visitor is sent to Logga in and, after the BankID login of a konto without mottagarkonto, lands on Mottagarkonto in both cases (story S01's return address, then the gate on `/annonser/ny`)
+  - **When** the visitor opens Mottagarkonto or Lägg upp annons at `/listings/new` by its address
+  - **Then** the visitor is sent to Logga in and, after the BankID login of a konto without mottagarkonto, lands on Mottagarkonto in both cases (story S01's return address, then the gate on `/listings/new`)
 
 - **S10 [OC03] Ogiltigt besked och okänd referens**
   - **Given** the app's webhook for the betalleverantör
@@ -94,12 +94,12 @@
 - Betalsimulator module: ansökan and besked tables, public start-ansökan function, ansökan page, besked list with filters and Skicka igen, delivery handler.
 - Betalleverantörens skyddslager: webhook endpoint, besked format, deduplication, translation to Konton.
 - Konton: mottagarkonto status per ansökan, the public "får lägga upp" query and the functions the skyddslager calls.
-- Web host: Mottagarkonto page, the gate and placeholder at `/annonser/ny`, Mer's Mottagarkonto row and Testverktyg section, settings binding.
+- Web host: Mottagarkonto page, the gate and placeholder at `/listings/new`, Mer's Mottagarkonto row and Testverktyg section, settings binding.
 - Test projects: integration tests for poller, webhook, delivery and Konton; Playwright tests at 360 px; the architecture test.
 
 ### What We're NOT Doing
 - The spärr gate on ansökan and on lägga upp – story S09 adds it to Konton's "får lägga upp" query and to Mottagarkonto.
-- The lägg upp annons form at `/annonser/ny` – story S03 replaces this story's placeholder there with the form, behind this story's gate.
+- The lägg upp annons form at `/listings/new` – story S03 replaces this story's placeholder there with the form, behind this story's gate.
 - The Sälj tab and Mina annonser – Sälj always opens Mina annonser, which story S03 builds; only Lägg upp annons is gated.
 - Betalning, utbetalning, återbetalning and avbrott besked – stories S05–S08 add their besked types to the same simulator, list and skyddslager; the list's other filter chips stay empty until then.
 - Deadline handlers for reservation, reklamationstid, påminnelse and giltighetsdatum – stories S04, S06 and S07 register them in this poller.
@@ -110,7 +110,7 @@
 
 ## Architecture Decision
 
-**Approach**: The betalsimulator is the module `Presentkort.Simulatorer.Betalleverantor`, which stores each ansökan with its bankkonto and queues one besked per chosen outcome with a unique besked-id; a delivery handler registered in a generic poller POSTs queued besked as JSON to the URL in the required setting `Betalsimulator:WebhookUrl` (the app's own address + `/betalleverantor/webhook`; startup refuses without it, as story S01's settings do). The skyddslager is its own module `Presentkort.Betalleverantor` that owns the webhook endpoint `/betalleverantor/webhook` and a processed-besked table, starts an ansökan through the simulator's public function the way a real provider's onboarding API is called, and in one unit of work records the besked-id and calls Konton's public function for the referenced ansökan. Konton keeps one row per ansökan (provider reference, status, time) and treats the newest as the konto's mottagarkonto. The poller waits in real time with `Installningar:PollerIntervall`, default 15 seconds; handlers read now from an injected `TimeProvider` (`TimeProvider.System` registered as a singleton, `FakeTimeProvider` in tests) and pass it as a parameter to every deadline or race query, never `now()` or `CURRENT_TIMESTAMP` in SQL; tests run one poller pass on demand through a test-only trigger. The Lägg upp annons address `/annonser/ny` is gated here: logged out → Logga in, no öppnat mottagarkonto → Mottagarkonto, otherwise a placeholder story S03 replaces with the form.
+**Approach**: The betalsimulator is the module `Presentkort.Simulators.PaymentProvider`, which stores each ansökan with its bankkonto and queues one besked per chosen outcome with a unique besked-id; a delivery handler registered in a generic poller POSTs queued besked as JSON to the URL in the required setting `PaymentProviderSimulator:WebhookUrl` (the app's own address + `/payment-provider/webhook`; startup refuses without it, as story S01's settings do). The skyddslager is its own module `Presentkort.PaymentProvider` that owns the webhook endpoint `/payment-provider/webhook` and a processed-besked table, starts an ansökan through the simulator's public function the way a real provider's onboarding API is called, and in one unit of work records the besked-id and calls Konton's public function for the referenced ansökan. Konton keeps one row per ansökan (provider reference, status, time) and treats the newest as the konto's mottagarkonto. The poller waits in real time with `Settings:PollerInterval`, default 15 seconds; handlers read now from an injected `TimeProvider` (`TimeProvider.System`, which story S01's host already registers as a singleton, `FakeTimeProvider` in tests) and pass it as a parameter to every deadline or race query, never `now()` or `CURRENT_TIMESTAMP` in SQL; tests run one poller pass on demand through a test-only trigger. The Lägg upp annons address `/listings/new` is gated here: logged out → Logga in, no öppnat mottagarkonto → Mottagarkonto, otherwise a placeholder story S03 replaces with the form. Code names this story introduces (ADR-011): besked → `ProviderMessage`, ansökan om mottagarkonto → `RecipientAccountApplication`, bankkonto → `BankAccount`, the Mottagarkonto page → `/recipient-account`, the betalsimulator's pages under `/simulator/payment-provider` (as story S01's `/simulator/bankid`), and the outcomes öppnat, nekat, avbruten → `Opened`, `Denied`, `Cancelled` with ansökt → `Applied`; tables take the prefixes `payment_provider_` and `payment_provider_simulator_`.
 **Why this over the floor**: The floor, an in-process call from the simulator straight into Konton, is ruled out by ADR-006 ("Pollern … skickar beskedet som HTTP POST till appens webhook-ändpunkt") and the shared decision that later stories add their besked types to this skyddslager; a skyddslager inside Konton is ruled out because the same skyddslager must call Affär (stories S05–S08), and ADR-001 forbids Konton depending on it.
 **Flow**:
 1. Mottagarkonto's Ansök (static SSR post) asks the skyddslager to start an ansökan: the simulator creates it with the seller's namn and returns its reference and page address; Konton records the ansökan as ansökt; the seller is redirected to the simulator.
@@ -121,8 +121,8 @@
 
 ## Constraints & Gotchas
 
-- **Constraint**: The delivery handler POSTs over HTTP, but the integration suite's `WebApplicationFactory` serves on an in-memory TestServer – Workaround: in that suite, give the delivery handler's named HttpClient the factory's server handler; the Playwright suite runs on story S01's Kestrel host. ASSUMPTION: The E2E fixture picks a free port first and passes it to both `UseKestrel(port)` and `Betalsimulator:WebhookUrl`, since the webhook URL is required at startup – a webhook URL resolved after start would make the setting optional.
-- **Constraint**: A test waiting on the poller would be slow at the 15-second default – Workaround: integration tests run a pass on demand through the test-only trigger; the Playwright suite sets `Installningar:PollerIntervall` to about one second and waits for the page state with a timeout, never a fixed sleep.
+- **Constraint**: The delivery handler POSTs over HTTP, but the integration suite's `WebApplicationFactory` serves on an in-memory TestServer – Workaround: in that suite, give the delivery handler's named HttpClient the server handler of story S01's `PresentkortApp`; the Playwright suite runs on story S01's Kestrel host `E2EApp`. ASSUMPTION: `E2EApp` already picks a free port for `UseKestrel(port)`; it also passes that port to `PaymentProviderSimulator:WebhookUrl`, since the webhook URL is required at startup – a webhook URL resolved after start would make the setting optional.
+- **Constraint**: A test waiting on the poller would be slow at the 15-second default – Workaround: integration tests run a pass on demand through the test-only trigger; the Playwright suite sets `Settings:PollerInterval` to about one second and waits for the page state with a timeout, never a fixed sleep.
 - **Constraint**: The webhook receives a POST from no browser form – Workaround: exempt only that endpoint from antiforgery (ADR-006).
 
 
@@ -130,51 +130,58 @@
 
 ### Implementation Tasks
 
-- **TI01** A poller BackgroundService runs every registered handler at startup and then every `Installningar:PollerIntervall` in real time, isolating each handler's failure; modules register handlers through one public registration function; `TimeProvider.System` is registered as a singleton that handlers read now from and pass to their queries, and a test-only trigger runs one pass on demand.
-  - **Verify**: `tests/Presentkort.Tests/Poller/PollerTests.cs#KorRegistreradeHanterareVidStartOchVarjeIntervall` – a test handler runs right after start and again after one interval, and a throwing handler leaves the other running; the interval defaults to 15 seconds when unset; with a `FakeTimeProvider` registered, the handler receives the faked now, and the test-only trigger runs one pass without waiting for the interval.
+- **TI01** A poller BackgroundService runs every registered handler at startup and then every `Settings:PollerInterval` in real time, isolating each handler's failure; modules register handlers through one public registration function; handlers read now from the `TimeProvider.System` singleton story S01's host registers and pass to their queries, and a test-only trigger runs one pass on demand.
+  - **Verify**: `tests/Presentkort.Tests/Poller/PollerTests.cs#RunsRegisteredHandlersAtStartAndEveryInterval` – a test handler runs right after start and again after one interval, and a throwing handler leaves the other running; the interval defaults to 15 seconds when unset; with a `FakeTimeProvider` registered, the handler receives the faked now, and the test-only trigger runs one pass without waiting for the interval.
   - **SATISFIES**: SC03
 
 - **TI02** The betalsimulator module stores ansökningar (reference, sökande namn, bankkonto, outcome) and queued besked (besked-id, typ, referens, skapat, number of deliveries, status), created by its own migrations, and offers the public start-ansökan function. Depends on TI01.
-  - **Verify**: `tests/Presentkort.Tests/Persistens/MigreringarTests.cs#TomDatabasFarSchematVidStart` – extended to the new modules' tables and the poller index; `cmd: dotnet ef migrations has-pending-model-changes --project src/Presentkort.Simulatorer.Betalleverantor --startup-project src/Presentkort.Web` – no pending changes.
+  - **Verify**: `tests/Presentkort.Tests/Persistence/MigrationTests.cs#EmptyDatabaseGetsSchemaAtStartup` – extended to the new modules' tables and the poller index; `cmd: dotnet ef migrations has-pending-model-changes --project src/Presentkort.Simulators.PaymentProvider --startup-project src/Presentkort.Web` – no pending changes.
   - **SATISFIES**: SC04
 
 - **TI03** Konton keeps the mottagarkonto per ansökan and offers public functions to record a new ansökan as ansökt, apply an outcome (öppnat, nekat, avbruten) for a reference, read the konto's current status, and answer "får lägga upp" (öppnat; story S09 adds the spärr).
-  - **Verify**: `tests/Presentkort.Tests/Konton/MottagarkontoTests.cs#StatusFoljerSenasteAnsokan` – each outcome gives the status and "får lägga upp" of scenarios S01–S04, an avbruten ansökan leaves no mottagarkonto, and an outcome for an older reference changes nothing (scenario S06).
+  - **Verify**: `tests/Presentkort.Tests/Accounts/RecipientAccountTests.cs#StatusFollowsLatestApplication` – each outcome gives the status and "får lägga upp" of scenarios S01–S04, an avbruten ansökan leaves no mottagarkonto, and an outcome for an older reference changes nothing (scenario S06).
   - **SATISFIES**: S06, SC04
 
 - **TI04** The skyddslager's webhook accepts besked in the betalleverantör's JSON format, records each besked-id once in its processed table in the same transaction as the Konton call, acknowledges repeats and unknown references, and rejects malformed bodies. Depends on TI03.
-  - **Verify**: `tests/Presentkort.Tests/Betalleverantor/WebhookTests.cs#SammaBeskedTvaGangerBehandlasEnGang` – sequential and concurrent duplicates are both acknowledged and processed once (scenario S05's webhook half); `tests/Presentkort.Tests/Betalleverantor/WebhookTests.cs#BeskedForAldreAnsokanIgnoreras` – scenario S06 through the webhook; `tests/Presentkort.Tests/Betalleverantor/WebhookTests.cs#OgiltigtBeskedNekasOchOkandReferensKvitteras` – scenario S10.
+  - **Verify**: `tests/Presentkort.Tests/PaymentProvider/WebhookTests.cs#SameMessageTwiceIsProcessedOnce` – sequential and concurrent duplicates are both acknowledged and processed once (scenario S05's webhook half); `tests/Presentkort.Tests/PaymentProvider/WebhookTests.cs#MessageForOlderApplicationIsIgnored` – scenario S06 through the webhook; `tests/Presentkort.Tests/PaymentProvider/WebhookTests.cs#InvalidMessageRejectedAndUnknownReferenceAcknowledged` – scenario S10.
   - **SATISFIES**: S05, S06, S10, SC04
 
-- **TI05** The betalsimulator's delivery handler, registered in the poller, POSTs each queued besked to `Betalsimulator:WebhookUrl`, marks it Levererat and counts the delivery on a 2xx response, and leaves it Köat otherwise. Depends on TI01, TI02, TI04.
-  - **Verify**: `tests/Presentkort.Tests/Betalsimulator/BeskedleveransTests.cs#KoatBeskedLevererasEfterStart` – scenario S07: a besked queued before the host starts is processed within one interval, and a non-2xx response leaves it Köat until a later pass succeeds; `tests/Presentkort.Tests/Poller/PollerTests.cs#TvaPollrarTarAldrigSammaRad` – two delivery passes run at once deliver each queued besked once.
+- **TI05** The betalsimulator's delivery handler, registered in the poller, POSTs each queued besked to `PaymentProviderSimulator:WebhookUrl`, marks it Levererat and counts the delivery on a 2xx response, and leaves it Köat otherwise. Depends on TI01, TI02, TI04.
+  - **Verify**: `tests/Presentkort.Tests/Simulators/MessageDeliveryTests.cs#QueuedMessageDeliveredAfterStart` – scenario S07: a besked queued before the host starts is processed within one interval, and a non-2xx response leaves it Köat until a later pass succeeds; `tests/Presentkort.Tests/Poller/PollerTests.cs#TwoPollersNeverTakeTheSameRow` – two delivery passes run at once deliver each queued besked once.
   - **SATISFIES**: S07, SC03
 
 - **TI06** The betalsimulator's ansökan page shows the sökande's namn, takes a bankkonto and offers Öppnat, Nekat and Avbryt ansökan; choosing one stores it, queues one besked and returns to Mottagarkonto, and a second choice on the same ansökan is refused. Depends on TI02.
   - ASSUMPTION: The bankkonto is accepted when it holds a clearingnummer and a kontonummer of digits with optional spaces, commas and dashes, since it is påhittat and never leaves the simulator – a stricter rule from the user changes one validator.
   - ASSUMPTION: Avbryt ansökan reaches the platform as a besked like the other outcomes, so it follows the same idempotency and stale rules – a provider that only redirects back would move it to the return path.
-  - **Verify**: `tests/Presentkort.Tests/Persistens/BankkontoTests.cs#BankkontoFinnsBaraISimulatornsTabeller` – after an ansökan with a distinctive bankkonto, no text column outside the betalsimulator's tables and no captured log line contains it.
+  - **Verify**: `tests/Presentkort.Tests/Persistence/BankAccountTests.cs#BankAccountOnlyInSimulatorTables` – after an ansökan with a distinctive bankkonto, no text column outside the betalsimulator's tables and no captured log line contains it.
   - **SATISFIES**: S04, SC02
 
 - **TI07** Mottagarkonto shows the four states of `mottagarkonto.html` from Konton's current status, starts a new ansökan through the skyddslager from the Inget and Nekat states, and while ansökt reloads itself until the besked has been processed and offers "Fortsätt hos betalleverantören" back to that same open ansökan. Depends on TI03, TI06.
   - ASSUMPTION: The ansökt state links back to the open ansökan in the simulator, so a tester who left the simulator without choosing is not stuck in ansökt – a rule that an abandoned ansökan expires or may be replaced would change this state.
   - ASSUMPTION: The ansökt state refreshes itself every few seconds on the static SSR page (ADR-002) – story S05's choice for "väntar på besked" may replace it.
-  - **Verify**: `tests/Presentkort.E2E/MottagarkontoTests.cs#AnsokanPagarErbjuderIngenNyAnsokan` – scenario S02; `tests/Presentkort.E2E/MottagarkontoTests.cs#NekatOchAnsokIgen` – scenario S03; `tests/Presentkort.E2E/MottagarkontoTests.cs#AvbrutenAnsokanGerIngetMottagarkonto` – scenario S04.
+  - **Verify**: `tests/Presentkort.E2E/RecipientAccountTests.cs#PendingApplicationOffersNoNewApplication` – scenario S02; `tests/Presentkort.E2E/RecipientAccountTests.cs#DeniedAndApplyAgain` – scenario S03; `tests/Presentkort.E2E/RecipientAccountTests.cs#CancelledApplicationLeavesNoRecipientAccount` – scenario S04.
   - **SATISFIES**: S02, S03, S04
 
-- **TI08** Lägg upp annons at `/annonser/ny` sends a logged-out visitor to Logga in, a konto that inte får lägga upp to Mottagarkonto, and shows one that får lägga upp a placeholder story S03 replaces with the form; Mer shows the Mottagarkonto row with status Ej öppnat, Väntar, Nekat or Öppnat, and the Testverktyg section linking to the besked list. Depends on TI07.
+- **TI08** Lägg upp annons at `/listings/new` sends a logged-out visitor to Logga in, a konto that inte får lägga upp to Mottagarkonto, and shows one that får lägga upp a placeholder story S03 replaces with the form; Mer shows the Mottagarkonto row with status Ej öppnat, Väntar, Nekat or Öppnat, and the Testverktyg section linking to the besked list. Depends on TI07.
   - ASSUMPTION: The Mottagarkonto badge for a nekat ansökan reads "Nekat", which the wireframe's list of examples leaves out – a different word changes one label.
-  - **Verify**: `tests/Presentkort.E2E/MottagarkontoTests.cs#LaggUppKraverInloggningOchMottagarkonto` – scenario S09 entering through the Mottagarkonto and `/annonser/ny` addresses and `/annonser/ny`'s redirect in scenario S02; Mer's statuses are asserted in the scenario S01–S04 tests.
+  - **Verify**: `tests/Presentkort.E2E/RecipientAccountTests.cs#PublishRequiresLoginAndRecipientAccount` – scenario S09 entering through the Mottagarkonto and `/listings/new` addresses and `/listings/new`'s redirect in scenario S02; Mer's statuses are asserted in the scenario S01–S04 tests.
   - **SATISFIES**: S09, S02
 
 - **TI09** The besked list "Besked till plattformen" shows every besked newest first with the filter chips Alla, Betalning, Mottagarkonto, Utbetalning and Återbetalning, and Skicka igen queues exactly the same besked (same besked-id) for another delivery. Any logged-in konto reaches it from Mer. Depends on TI05.
-  - **Verify**: `tests/Presentkort.E2E/BeskedlistaTests.cs#ListaFilterOchSkickaIgen` – scenario S08, and scenario S05's Skicka igen half: Skickat reads "2 gånger" after the next delivery and Mottagarkonto is unchanged.
+  - **Verify**: `tests/Presentkort.E2E/MessageListTests.cs#ListFilterAndSendAgain` – scenario S08, and scenario S05's Skicka igen half: Skickat reads "2 gånger" after the next delivery and Mottagarkonto is unchanged.
   - **SATISFIES**: S08, S05
 
 - **TI10** The architecture test covers the skyddslager and betalsimulator modules and enforces SC01's references. Depends on TI04, TI06.
-  - **Verify**: `tests/Presentkort.Tests/Arkitektur/ModulgranserTests.cs#ModulerBerorBaraPaVarandrasPublikaFunktioner` – passes and lists both new modules; a temporary reference from the betalsimulator to a Konton type makes it fail (checked once, then removed).
+  - **Verify**: `tests/Presentkort.Tests/Architecture/ModuleBoundaryTests.cs#ModulesDependOnlyOnEachOthersPublicFunctions` – passes with the skyddslager module `Presentkort.PaymentProvider` added to its hand-written module list (story S01 already lists `Presentkort.Simulators.PaymentProvider`); a temporary reference from the betalsimulator to a Konton type makes it fail (checked once, then removed).
   - **SATISFIES**: SC01
 
 - **TI11** The Playwright suite runs scenario S01 at 360 px against the app on Kestrel with a Testcontainers PostgreSQL, with the besked travelling through the real poller and webhook and nothing doubled. Depends on TI07, TI08, TI09.
-  - **Verify**: `tests/Presentkort.E2E/MottagarkontoTests.cs#AnsokanOppnasHelaVagen` – every Then clause of scenario S01, with "får lägga upp" checked through Konton's public function and the besked shown as Levererat in the besked list.
+  - **Verify**: `tests/Presentkort.E2E/RecipientAccountTests.cs#ApplicationOpenedAllTheWay` – every Then clause of scenario S01, with "får lägga upp" checked through Konton's public function and the besked shown as Levererat in the besked list.
   - **SATISFIES**: S01
+
+
+## Implementation Observations
+
+#### Notes
+
+- Code names translated to English per ADR-011 (plan sharedDecision "Namn i koden (ADR-011)") before execution; scope unchanged.

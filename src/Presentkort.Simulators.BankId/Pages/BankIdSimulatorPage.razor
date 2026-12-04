@@ -1,0 +1,129 @@
+@page "/simulator/bankid"
+@layout SimulatorLayout
+@attribute [AvailableWithoutEmail]
+@inject BankIdSimulator Simulator
+@inject PreviouslyUsedTestIdentities PreviouslyUsed
+@inject NavigationManager Navigation
+
+<PageTitle>Simulator: BankID – Presentkort</PageTitle>
+
+<p class="info">Simulatorn ersätter riktigt BankID i testläget. Använd påhittade personnummer och namn.</p>
+
+@if (_order is null)
+{
+    <section class="box">
+        <p>Inloggningen finns inte eller är redan avslutad.</p>
+        <a class="btn" href="/login">Till Logga in</a>
+    </section>
+}
+else
+{
+    <form method="post" @formname="bankid-simulator" @onsubmit="CompleteAsync" novalidate>
+        <AntiforgeryToken />
+        <section class="box">
+            <h2>Välj testidentitet</h2>
+            @if (_previouslyUsed.Count > 0)
+            {
+                <p class="muted">Tidigare använda testidentiteter</p>
+                @foreach (var identity in _previouslyUsed)
+                {
+                    <label class="row choice">
+                        <input type="radio" name="Choice" value="@identity.PersonalIdentityNumber" checked="@(SelectedIdentity == identity.PersonalIdentityNumber)" />
+                        <span class="avatar" aria-hidden="true">@identity.Initials</span>
+                        <span class="grow"><span class="name">@identity.Name</span><span class="muted block">@identity.PersonalIdentityNumber</span></span>
+                    </label>
+                }
+                <label class="row choice">
+                    <input type="radio" name="Choice" value="@NewIdentity" checked="@(SelectedIdentity == NewIdentity)" />
+                    <span class="avatar" aria-hidden="true">+</span>
+                    <span class="grow"><span class="name">Ny testidentitet</span><span class="muted block">Ange personnummer och namn</span></span>
+                </label>
+            }
+            <div class="new-identity">
+                <div class="field">
+                    <label for="personal-identity-number">Personnummer</label>
+                    <input id="personal-identity-number" name="PersonalIdentityNumber" value="@PersonalIdentityNumber" placeholder="ÅÅÅÅMMDD-NNNN"
+                           inputmode="numeric" autocomplete="off" aria-invalid="@(_personalIdentityNumberError is not null ? "true" : null)" />
+                    @if (_personalIdentityNumberError is not null)
+                    {
+                        <div class="error">@_personalIdentityNumberError</div>
+                    }
+                </div>
+                <div class="field">
+                    <label for="name">Namn</label>
+                    <input id="name" name="Name" value="@Name" placeholder="Förnamn Efternamn" autocomplete="off"
+                           aria-invalid="@(_nameError is not null ? "true" : null)" />
+                    @if (_nameError is not null)
+                    {
+                        <div class="error">@_nameError</div>
+                    }
+                </div>
+            </div>
+        </section>
+
+        <section class="box">
+            <h2>Välj utfall</h2>
+            <button class="btn big" name="Outcome" value="@nameof(BankIdStatus.Complete)">Lyckas</button>
+            <button class="btn big secondary" name="Outcome" value="@nameof(BankIdStatus.Cancelled)">Avbryts</button>
+            <button class="btn big secondary" name="Outcome" value="@nameof(BankIdStatus.Failed)">Misslyckas</button>
+        </section>
+    </form>
+}
+
+@code {
+    private const string NewIdentity = "new";
+
+    [CascadingParameter] private HttpContext HttpContext { get; set; } = default!;
+
+    [SupplyParameterFromQuery(Name = "order")] private string? OrderReference { get; set; }
+
+    [SupplyParameterFromForm] private string? Choice { get; set; }
+    [SupplyParameterFromForm] private string? PersonalIdentityNumber { get; set; }
+    [SupplyParameterFromForm] private string? Name { get; set; }
+    [SupplyParameterFromForm] private string? Outcome { get; set; }
+
+    private Order? _order;
+    private IReadOnlyList<TestIdentity> _previouslyUsed = [];
+    private string? _personalIdentityNumberError;
+    private string? _nameError;
+
+    private string SelectedIdentity => Choice ?? _previouslyUsed.FirstOrDefault()?.PersonalIdentityNumber ?? NewIdentity;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _previouslyUsed = PreviouslyUsed.Read(HttpContext);
+        if (Guid.TryParse(OrderReference, out var reference))
+        {
+            _order = await Simulator.FindPendingAsync(reference, HttpContext.RequestAborted);
+        }
+    }
+
+    private async Task CompleteAsync()
+    {
+        if (_order is null || !Enum.TryParse<BankIdStatus>(Outcome, out var outcome)
+            || outcome is not (BankIdStatus.Complete or BankIdStatus.Cancelled or BankIdStatus.Failed))
+        {
+            return;
+        }
+
+        TestIdentity? identity = null;
+        if (outcome == BankIdStatus.Complete)
+        {
+            identity = _previouslyUsed.FirstOrDefault(i => i.PersonalIdentityNumber == SelectedIdentity);
+            if (identity is null)
+            {
+                Choice = NewIdentity;
+                (identity, _personalIdentityNumberError, _nameError) = TestIdentity.Parse(PersonalIdentityNumber, Name);
+                if (identity is null)
+                {
+                    return;
+                }
+            }
+
+            PreviouslyUsed.Save(HttpContext, identity);
+        }
+
+        var returnUrl = await Simulator.CompleteAsync(_order, outcome, identity, HttpContext.RequestAborted);
+        Navigation.NavigateTo(returnUrl);
+    }
+}

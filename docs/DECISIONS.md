@@ -18,6 +18,7 @@
 | [ADR-008](adrs/ADR-008-no-outbox-in-mvp.md) | Ingen outbox i MVP:n; påminnelsen i samma transaktion | Accepted | notifieringar delivery |
 | [ADR-009](adrs/ADR-009-test-stack.md) | Teststack: xUnit, Testcontainers och Playwright | Accepted | testing |
 | [ADR-010](adrs/ADR-010-mottagarkonto-sparr-och-skyddslager.md) | Mottagarkonto i Konton, spärr via applikationstjänst och betalleverantörens skyddslager som egen modul | Accepted | mottagarkonto, spärr and payment-provider calls |
+| [ADR-011](adrs/ADR-011-engelska-namn-i-koden.md) | Engelska namn i koden, även för domäntermer | Accepted | naming in code |
 
 ## Superseded
 
@@ -33,7 +34,7 @@
      deleting it when a later choice changes it; promote a contested one to an ADR. -->
 
 - **Tidpunkter**: Alla tidpunkter lagras i UTC (`timestamptz`; Npgsql tar bara emot UTC). Svensk tid används bara vid visning och för slutet av giltighetsdatumet.
-- **Domäntermer i koden**: Koden använder de svenska termerna i `docs/UBIQUITOUS_LANGUAGE.md` för domänbegrepp (enligt PRD:ns Dependencies). Ramverkskod och tekniska namn är på engelska.
+- **Namn i koden**: All kod är på engelska, även domäntermerna, som översätts med kolumnen Code name i `docs/UBIQUITOUS_LANGUAGE.md` (ADR-011). Gränssnittet och dokumentationen är på svenska.
 
 ## Pending
 

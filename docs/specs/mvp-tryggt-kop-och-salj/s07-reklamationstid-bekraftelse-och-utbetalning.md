@@ -114,7 +114,7 @@
 
 ## Architecture Decision
 
-**Approach**: Affär records bekräftelse and utbetalning begärd with one conditional UPDATE on the affär row (`kod utlämnad`, no reklamation, no utbetalning begärd, now from story S02's `TimeProvider` passed to the query), so bekräfta, expiry and påminnelse are each decided by whichever change commits first; that recorded utbetalning begärd is the request. After commit Affär calls its betalleverantör port (story S05), which the skyddslager implements, with the idempotency key affär + utbetalning; the simulator dedups on the key and only queues an Utbetalning genomförd besked in its own table, and Affär records the acknowledgement. A poller handler retries every utbetalning begärd not yet acknowledged, and the shared webhook path from story S02 carries the confirmation back. Utbetalning begärd is a timestamp on the affär and its cause (bekräftad or utgången), not a new tillstånd: the tillstånd stays `kod utlämnad` until `utbetald` (`docs/DOMAIN-MAP.md`).
+**Approach**: Affär records bekräftelse and utbetalning begärd with one conditional UPDATE on the affär row (`kod utlämnad`, no reklamation, no utbetalning begärd, now from the injected `TimeProvider` passed to the query), so bekräfta, expiry and påminnelse are each decided by whichever change commits first; that recorded utbetalning begärd is the request. After commit Affär calls its betalleverantör port (story S05), which the skyddslager implements, with the idempotency key affär + utbetalning; the simulator dedups on the key and only queues an Utbetalning genomförd besked in its own table, and Affär records the acknowledgement. A poller handler retries every utbetalning begärd not yet acknowledged, and the shared webhook path from story S02 carries the confirmation back. Utbetalning begärd is a timestamp on the affär and its cause (bekräftad or utgången; in code `Confirmed` or `Expired`), not a new tillstånd: the tillstånd stays `kod utlämnad` (`CodeHandedOut`) until `utbetald` (`PaidOut`) (`docs/DOMAIN-MAP.md`).
 **Why this over the floor**: The floor, leaving expiry and payout to a manual action, is ruled out by FR8 ("När reklamationstiden går ut … ska plattformen begära utbetalning") and the Reliability row's 1-minute deadline; calling the betalleverantör inside the transaction is ruled out because a real betalleverantör is never inside the platform's transaction and Affär never references the skyddslager (plan shared decision), so the request recorded in the transaction, the poller's retry and the simulator's deduplication on affär + utbetalning keep it from being lost or doubled on a crash or a concurrent bekräftelse, as the Reliability row requires.
 
 ASSUMPTION: Utbetalning begärd is a timestamp plus cause on the affär rather than a tillstånd – a decision to model it as its own tillstånd changes Affär's state machine and the Domain Map.
@@ -123,7 +123,7 @@ ASSUMPTION: The simulator confirms every utbetalning automatically through its q
 
 ## Constraints & Gotchas
 
-- **Constraint**: Scenarios S03, S05, S08 and S09 depend on time passing – Workaround: Affär and its handlers read now from story S02's injected `TimeProvider` and pass it as a parameter to every deadline and race query, never `now()` or `CURRENT_TIMESTAMP` in SQL; integration tests advance a `FakeTimeProvider` and run a poller pass on demand through story S02's test-only trigger.
+- **Constraint**: Scenarios S03, S05, S08 and S09 depend on time passing – Workaround: Affär and its handlers read now from the injected `TimeProvider` (registered by story S01's host) and pass it as a parameter to every deadline and race query, never `now()` or `CURRENT_TIMESTAMP` in SQL; integration tests advance a `FakeTimeProvider` and run a poller pass on demand through story S02's test-only trigger.
 - **Constraint**: The påminnelse must be written in the poller's transaction (ADR-008), while story S04's Notifieringar function is called after commit – Workaround: the påminnelse calls Notifieringar's public function inside the poller handler's unit of work, so the inkorg row and the affär's flag commit together. ASSUMPTION: story S04's function enlists in the ambient unit of work – if it opens its own transaction, add a public overload that takes the caller's unit of work.
 - **Constraint**: The utbetalning goes to the seller's mottagarkonto, owned by Konton (plan shared decision "Mottagarkonto i Konton") – ASSUMPTION: Konton's public functions from story S02 return the betalleverantör's reference for a konto's öppnat mottagarkonto – if not, add that read-only public query to Konton.
 - **Constraint**: Times are stored in UTC and shown in Swedish time, including the end in the påminnelse mejl (`docs/DECISIONS.md#still-current`).
@@ -134,37 +134,44 @@ ASSUMPTION: The simulator confirms every utbetalning automatically through its q
 ### Implementation Tasks
 
 - **TI01** Affär's migration adds bekräftelse time, utbetalning begärd time and cause, utbetalning kvitterad time, utbetalning genomförd time and the påminnelse-skickad flag, with indexes for the poller's deadline queries.
-  - **Verify**: `cmd: dotnet ef migrations has-pending-model-changes --project src/Presentkort.Affar --startup-project src/Presentkort.Web` – no pending changes; `tests/Presentkort.Tests/Arkitektur/ModulgranserTests.cs#ModulerBerorBaraPaVarandrasPublikaFunktioner` – passes after this story's changes; `tests/Presentkort.Tests/Persistens/MigreringarTests.cs#AffarensTidsgranserArIndexerade` – on an empty database migrated at startup, PostgreSQL's catalog lists an index covering each deadline column the poller queries.
+  - **Verify**: `cmd: dotnet ef migrations has-pending-model-changes --project src/Presentkort.Deals --startup-project src/Presentkort.Web` – no pending changes; `tests/Presentkort.Tests/Architecture/ModuleBoundaryTests.cs#ModulesDependOnlyOnEachOthersPublicFunctions` – passes after this story's changes; `tests/Presentkort.Tests/Persistence/MigrationTests.cs#DealDeadlinesAreIndexed` – on an empty database migrated at startup, PostgreSQL's catalog lists an index covering each deadline column the poller queries.
   - **SATISFIES**: SC01
 
 - **TI02** After the commit that records utbetalning begärd, Affär requests utbetalning of the full price to the seller's mottagarkonto through its betalleverantör port with the idempotency key affär + utbetalning and records the acknowledgement; a handler registered in the poller retries every unacknowledged request; the betalsimulator queues one Utbetalning genomförd besked per key, listed with type Utbetalning; the skyddslager turns the delivered besked into `utbetald` once per besked-id, and the seller gets one Utbetalning har skett mejl after commit. Depends on TI01.
   - Follow the besked handling and deduplication story S02 built for Mottagarkonto öppnat, and story S05's port call and retry for creating a betalning.
-  - **Verify**: `tests/Presentkort.Tests/Affar/UtbetalningTests.cs#BekraftadUtbetalningGerUtbetaldOchEttMejl` – over the real webhook, delivering the besked twice leaves one `utbetald` affär with its time, one seller mejl with the price, handlare and annons link and no kod; `tests/Presentkort.Tests/Affar/UtbetalningTests.cs#OkvitteradBegaranForsoksIgenUtanDubblering` – a port call failing after commit leaves the request unacknowledged, a poller pass run on demand sends it again, and a request sent twice with one key gives one utbetalning request in the simulator.
+  - **Verify**: `tests/Presentkort.Tests/Deals/PayoutTests.cs#ConfirmedPayoutGivesPaidOutAndOneEmail` – over the real webhook, delivering the besked twice leaves one `utbetald` affär with its time, one seller mejl with the price, handlare and annons link and no kod; `tests/Presentkort.Tests/Deals/PayoutTests.cs#UnacknowledgedRequestIsRetriedWithoutDuplication` – a port call failing after commit leaves the request unacknowledged, a poller pass run on demand sends it again, and a request sent twice with one key gives one utbetalning request in the simulator.
   - **SATISFIES**: S05, S06
 
 - **TI03** Affär's bekräfta function accepts only the affär's buyer, records bekräftelse and utbetalning begärd in one conditional change while the affär is in `kod utlämnad`, before its stored end and without reklamation or utbetalning begärd; after the stored end it applies the expiry instead, and otherwise it refuses without side effects. Depends on TI02.
   - ASSUMPTION: A bekräftelse received after the stored end begärs utbetalning itself as an utgången reklamationstid, rather than waiting for the poller – leaving it to the poller would only delay the same outcome by up to 1 minute.
-  - **Verify**: `tests/Presentkort.Tests/Affar/BekraftelseTests.cs#BekraftelseForeEfterOchUtanRatt` – scenarios S04, S07's stale post and S11 each leave the stated bekräftelse, cause and exactly one or zero utbetalning requests.
+  - **Verify**: `tests/Presentkort.Tests/Deals/ConfirmationTests.cs#ConfirmationBeforeAfterAndWithoutRight` – scenarios S04, S07's stale post and S11 each leave the stated bekräftelse, cause and exactly one or zero utbetalning requests.
   - **SATISFIES**: S04, S07, S11
 
 - **TI04** The expiry handler registered in the poller begär utbetalning for each affär past its stored end without reklamation, bekräftelse or utbetalning begärd, one affär per transaction, using the same conditional change as TI03. Depends on TI03.
-  - **Verify**: `tests/Presentkort.Tests/Affar/ReklamationstidUtgarTests.cs#UtbetalningBegarsInomEnMinutAvenEfterOmstart` – scenario S03 with a fake clock, including a host started after the end; `tests/Presentkort.Tests/Affar/ReklamationstidUtgarTests.cs#BekraftelseOchUtgangSamtidigtGerEnUtbetalning` – scenario S05 run concurrently many times against PostgreSQL with two poller instances.
+  - **Verify**: `tests/Presentkort.Tests/Deals/ComplaintPeriodExpiryTests.cs#PayoutRequestedWithinOneMinuteAlsoAfterRestart` – scenario S03 with a fake clock, including a host started after the end; `tests/Presentkort.Tests/Deals/ComplaintPeriodExpiryTests.cs#ConfirmationAndExpiryAtOnceGiveOnePayout` – scenario S05 run concurrently many times against PostgreSQL with two poller instances.
   - **SATISFIES**: S03, S05
 
 - **TI05** The påminnelse handler registered in the poller writes the påminnelse mejl and sets the affär's flag in one transaction for each affär in `kod utlämnad` whose påminnelse time has come, before its stored end, with no bekräftelse, reklamation, utbetalning begärd or earlier påminnelse. Depends on TI01.
   - ASSUMPTION: No påminnelse is sent once the stored end has passed, such as after a restart – a request to remind even then contradicts its purpose of warning before the end.
-  - **Verify**: `tests/Presentkort.Tests/Affar/PaminnelseTests.cs#EnPaminnelseVidPaminnelsetiden` – scenario S08's mejl subject, Swedish end time, link and no kod, exactly once with two poller instances; `tests/Presentkort.Tests/Affar/PaminnelseTests.cs#IngenPaminnelseEfterBekraftelseEllerUtgang` – scenario S09.
+  - **Verify**: `tests/Presentkort.Tests/Deals/ReminderTests.cs#OneReminderAtReminderLeadTime` – scenario S08's mejl subject, Swedish end time, link and no kod, exactly once with two poller instances; `tests/Presentkort.Tests/Deals/ReminderTests.cs#NoReminderAfterConfirmationOrExpiry` – scenario S09.
   - **SATISFIES**: S08, S09
 
 - **TI06** The affär page offers Bekräfta through the dialog of `bekrafta-dialog.html`, which confirms only with the box checked, and shows the Utbetalning begärd status with the cause's text and the Utbetald variant, with the kod, uppgifter and dated Händelser timeline of `affar-avslutad.html` and no action buttons. Depends on TI03.
   - ASSUMPTION: The server also refuses a Bekräfta post without the box checked, so the rule holds under static SSR without script – a request for client-side-only enforcement drops that check.
-  - **Verify**: `tests/Presentkort.E2E/AffarTests.cs#BekraftaKraverIkryssadRutaOchKanAvbrytas` – scenario S02 at 360 px; `tests/Presentkort.E2E/AffarTests.cs#AvslutadAffarVisarKodOchInteAtgarder` – scenario S07's page for both causes and `utbetald`.
+  - **Verify**: `tests/Presentkort.E2E/DealTests.cs#ConfirmRequiresCheckedBoxAndCanBeCancelled` – scenario S02 at 360 px; `tests/Presentkort.E2E/DealTests.cs#ClosedDealShowsCodeAndNoActions` – scenario S07's page for both causes and `utbetald`.
   - **SATISFIES**: S02, S07
 
 - **TI07** The seller's såld annons and the buyer's Mina köp show the affär's current state: kod utlämnad with the end, utbetalning begärd, and utbetald with amount and date, per `min-annons-sald.html`. Depends on TI02.
-  - **Verify**: `tests/Presentkort.E2E/MinAnnonsTests.cs#SaldAnnonsVisarAffarensTillstand` – scenario S10's three steps, the timeline's current step, and no buyer identity.
+  - **Verify**: `tests/Presentkort.E2E/MyListingTests.cs#SoldListingShowsDealState` – scenario S10's three steps, the timeline's current step, and no buyer identity.
   - **SATISFIES**: S10
 
 - **TI08** The Playwright suite runs path 2 end to end at 360 px on Kestrel with a Testcontainers PostgreSQL, the real poller and the real webhook, with nothing doubled. Depends on TI06, TI07.
-  - **Verify**: `tests/Presentkort.E2E/AffarTests.cs#KoparenBekraftarOchSaljarenFarBetalt` – every Then clause of scenario S01, waiting for the poller rather than calling the webhook directly.
+  - **Verify**: `tests/Presentkort.E2E/DealTests.cs#BuyerConfirmsAndSellerGetsPaid` – every Then clause of scenario S01, waiting for the poller rather than calling the webhook directly.
   - **SATISFIES**: S01
+
+
+## Implementation Observations
+
+#### Notes
+
+- Code names translated to English per ADR-011 (plan sharedDecision "Namn i koden (ADR-011)") before execution; scope unchanged.

@@ -108,7 +108,7 @@
 - Affär's betalleverantör port: the återbetalning request with its key affär + återbetalning, and its retry in the poller.
 - Betalleverantör's skyddslager and the betalsimulator: the port's återbetalning implementation, the simulator's deduplication on the key, the queued Återbetalning genomförd besked, its type in the besked list, and its idempotent handling.
 - Notifieringar calls for the three FR13 events above.
-- Test suites: integration tests in `tests/Presentkort.Tests/Affar/`, Playwright tests in `tests/Presentkort.E2E/`.
+- Test suites: integration tests in `tests/Presentkort.Tests/Deals/`, Playwright tests in `tests/Presentkort.E2E/`.
 
 ### What We're NOT Doing
 - Spärra säljaren on the reklamation page – story S09 adds it.
@@ -141,37 +141,44 @@ ASSUMPTION: A refused late reklamation applies the expiry in the same transactio
 
 - **TI01** Affär accepts a reklamation with a valid fritext only for the köpare, only in `kod utlämnad` before the stored reklamationstidens slut and with no bekräftelse or utbetalning begärd, storing fritext and tidpunkt and moving to `reklamation öppen`; story S07's expiry, bekräftelse and påminnelse no longer act on it; a late reklamation is refused and story S07's expiry transition runs in the same transaction.
   - ASSUMPTION: The fritext is trimmed of surrounding whitespace and counted in characters as .NET `string.Length` counts them, so 2000 is accepted and 2001 refused – a requirement to count grapheme clusters changes one validator.
-  - **Verify**: `tests/Presentkort.Tests/Affar/ReklamationTests.cs#ReklamationStopparReklamationstiden` – scenario S03's no utbetalning and no påminnelse after the stored end and påminnelsetid pass, with reklamation fritext and tidpunkt stored; `tests/Presentkort.Tests/Affar/ReklamationTests.cs#OgiltigFritextNekas` – scenario S04's four inputs and no change or mejl for the refused ones; `tests/Presentkort.Tests/Affar/ReklamationTests.cs#SenReklamationNekasOchUtgangenGaller` – scenario S05, utbetalning begärd once after a following poll; `tests/Presentkort.Tests/Affar/ReklamationTests.cs#BaraKoparenOchBaraMedanDetGar` – scenario S08's refusals at the public function.
+  - **Verify**: `tests/Presentkort.Tests/Deals/ComplaintTests.cs#ComplaintStopsComplaintPeriod` – scenario S03's no utbetalning and no påminnelse after the stored end and påminnelsetid pass, with reklamation fritext and tidpunkt stored; `tests/Presentkort.Tests/Deals/ComplaintTests.cs#InvalidFreeTextIsRefused` – scenario S04's four inputs and no change or mejl for the refused ones; `tests/Presentkort.Tests/Deals/ComplaintTests.cs#LateComplaintIsRefusedAndExpiryApplies` – scenario S05, utbetalning begärd once after a following poll; `tests/Presentkort.Tests/Deals/ComplaintTests.cs#OnlyBuyerAndOnlyWhileAllowed` – scenario S08's refusals at the public function.
   - **SATISFIES**: S03, S04, S05, S08
 
 - **TI02** The reklamation and story S07's expiry and bekräftelse exclude each other under concurrency on a real PostgreSQL. Depends on TI01.
-  - **Verify**: `tests/Presentkort.Tests/Affar/ReklamationSamtidighetTests.cs#ReklamationOchUtgangBaraEnGaller` – scenario S06 over at least 50 affärer, asserting no affär has both a reklamation and utbetalning begärd; `tests/Presentkort.Tests/Affar/ReklamationSamtidighetTests.cs#BekraftelseOchReklamationDetSomSparasForstGaller` – scenario S07 over at least 50 affärer, exactly one outcome each.
+  - **Verify**: `tests/Presentkort.Tests/Deals/ComplaintConcurrencyTests.cs#ComplaintAndExpiryOnlyOneApplies` – scenario S06 over at least 50 affärer, asserting no affär has both a reklamation and utbetalning begärd; `tests/Presentkort.Tests/Deals/ComplaintConcurrencyTests.cs#ConfirmationAndComplaintFirstSavedWins` – scenario S07 over at least 50 affärer, exactly one outcome each.
   - **SATISFIES**: S06, S07
 
 - **TI03** The buyer reaches Reklamera from the affär, sees its three error variants, and after a reklamation sees the affär's Reklamation öppen state; Mina köp and the seller's sold annons show Reklamation öppen; the seller gets the Reklamation öppnad mejl after commit. Depends on TI01.
-  - **Verify**: `tests/Presentkort.E2E/ReklamationTests.cs#ReklameraVisarFelOchReklamationOppen` – at 360 px, scenario S04's messages and kept text, scenario S05's late message with Visa affären, and scenario S03's buyer, Mina köp and seller views; `tests/Presentkort.Tests/Affar/ReklamationTests.cs#ReklamationOppnadMejlarSaljaren` – one mejl to the seller with a link to the affär and no kod, none for a refused reklamation.
+  - **Verify**: `tests/Presentkort.E2E/ComplaintTests.cs#ComplainShowsErrorsAndComplaintOpen` – at 360 px, scenario S04's messages and kept text, scenario S05's late message with Visa affären, and scenario S03's buyer, Mina köp and seller views; `tests/Presentkort.Tests/Deals/ComplaintTests.cs#ComplaintOpenedEmailsSeller` – one mejl to the seller with a link to the affär and no kod, none for a refused reklamation.
   - **SATISFIES**: S03, S04, S05, SC01
 
 - **TI04** The plattformsägare startsida shows the open reklamationer count, Reklamationer lists the open ones oldest first with its empty state, and Reklamation shows scenario S10's details behind the plattformsägare policy (story S01). Depends on TI01.
   - ASSUMPTION: FR10's "med affärens uppgifter, kod och fritext" is met by the list plus the Reklamation page, which carries the kod, as the wireframes split them – a requirement to show the kod in the list adds one column.
-  - **Verify**: `tests/Presentkort.E2E/ReklamationerTests.cs#OppnaReklamationerAldstForst` – scenario S09 at 360 px and 1280 px including both empty texts; `tests/Presentkort.Tests/Affar/ReklamationAtkomstTests.cs#BaraPlattformsagarenSerReklamationen` – scenario S10's refusals for the buyer, the seller, a third konto and a logged-out visitor, on the page and on the decision post.
+  - **Verify**: `tests/Presentkort.E2E/ComplaintListTests.cs#OpenComplaintsOldestFirst` – scenario S09 at 360 px and 1280 px including both empty texts; `tests/Presentkort.Tests/Deals/ComplaintAccessTests.cs#OnlyPlatformOwnerSeesComplaint` – scenario S10's refusals for the buyer, the seller, a third konto and a logged-out visitor, on the page and on the decision post.
   - **SATISFIES**: S09, S10
 
 - **TI05** A reklamationsbeslut is taken once from `reklamation öppen`, stores utfall and tidpunkt, and in the same transaction records återbetalning begärd of the full price (godkänd) or story S07's utbetalning begärd (avslagen); after commit Affär sends the request through its betalleverantör port with the key affär + återbetalning (or affär + utbetalning), and the poller retries it until acknowledged; both parties get the beslut mejl after commit; the dialog returns to Reklamationer. Depends on TI04.
   - ASSUMPTION: A second decision shows "Reklamationen är redan avgjord." on the Reklamation page with the stored beslut – the wireframes give no copy, so a different wording changes one string.
-  - **Verify**: `tests/Presentkort.Tests/Affar/ReklamationsbeslutTests.cs#GodkandBegarAterbetalningAvslagenBegarUtbetalning` – each utfall requests exactly one movement of the full price and never the other, a port call failing after commit is retried by a poller pass and still leaves one request in the simulator, and both beslut mejl link the affär without the kod; `tests/Presentkort.Tests/Affar/ReklamationsbeslutTests.cs#BeslutetArSlutligt` – scenario S11, including that concurrent decisions on one reklamation leave one beslut.
+  - **Verify**: `tests/Presentkort.Tests/Deals/ComplaintDecisionTests.cs#ApprovedRequestsRefundRejectedRequestsPayout` – each utfall requests exactly one movement of the full price and never the other, a port call failing after commit is retried by a poller pass and still leaves one request in the simulator, and both beslut mejl link the affär without the kod; `tests/Presentkort.Tests/Deals/ComplaintDecisionTests.cs#DecisionIsFinal` – scenario S11, including that concurrent decisions on one reklamation leave one beslut.
   - **SATISFIES**: S02, S11, SC01, SC02
 
 - **TI06** The betalsimulator confirms a begärd återbetalning with a queued Återbetalning genomförd besked referring to the affär, listed with its type in the besked list with Skicka igen; the skyddslager handles it once per besked-id, the affär becomes `återbetald` with its genomförd tidpunkt, and the buyer gets the Återbetalning har skett mejl after commit. Follows story S07's utbetalning confirmation in the same skyddslager and simulator. Depends on TI05.
   - ASSUMPTION: The simulator confirms an återbetalning automatically, with no outcome for the tester to choose, as FR14 says "bekräfta den i efterhand" – a choice of outcome would need a failed-återbetalning path the PRD defers.
-  - **Verify**: `tests/Presentkort.Tests/Affar/AterbetalningTests.cs#AterbetalningGenomfordGerAterbetald` – the delivered besked over the webhook makes the affär `återbetald` and mejlar the buyer without the kod; `tests/Presentkort.Tests/Affar/AterbetalningTests.cs#SammaBeskedTvaGanger` – scenario S12, and the same for a duplicate Utbetalning genomförd after `avslagen`; `cmd: dotnet test tests/Presentkort.Tests --filter FullyQualifiedName~Arkitektur` – the architecture test passes.
+  - **Verify**: `tests/Presentkort.Tests/Deals/RefundTests.cs#RefundCompletedMakesDealRefunded` – the delivered besked over the webhook makes the affär `återbetald` and mejlar the buyer without the kod; `tests/Presentkort.Tests/Deals/RefundTests.cs#SameMessageTwice` – scenario S12, and the same for a duplicate Utbetalning genomförd after `avslagen`; `cmd: dotnet test --project tests/Presentkort.Tests -- --filter-class "*.ModuleBoundaryTests"` – the architecture test passes.
   - **SATISFIES**: S12, SC01, SC02
 
 - **TI07** The affär page shows the end states after a reklamation: Reklamation avslagen while the utbetalning is begärd, Utbetald, and Återbetald with the price and date, each with the reklamation and beslut in the tidslinje and the kod still shown; before the återbetalning is confirmed a godkänd affär shows a status box "Reklamation godkänd" saying the buyer gets the full price back. Depends on TI05, TI06.
   - ASSUMPTION: The "Reklamation godkänd" box before confirmation has no wireframe and mirrors the Reklamation avslagen variant – a design for it replaces the copy only.
-  - **Verify**: `tests/Presentkort.E2E/ReklamationTests.cs#AffarensSlutlagenEfterReklamation` – at 360 px, each state's status box text and tidslinje, and no Bekräfta or Reklamera.
+  - **Verify**: `tests/Presentkort.E2E/ComplaintTests.cs#DealEndStatesAfterComplaint` – at 360 px, each state's status box text and tidslinje, and no Bekräfta or Reklamera.
   - **SATISFIES**: S01, S02
 
 - **TI08** Paths 3 and 4 run end to end at 360 px against the app on Kestrel with a Testcontainers PostgreSQL, the real poller delivering besked over the webhook, and nothing doubled. Depends on TI03–TI07.
-  - **Verify**: `tests/Presentkort.E2E/ReklamationTests.cs#GodkandReklamationGerAterbetalning` – every Then clause of scenario S01, with Inkorg contents and the besked list checked through the UI; `tests/Presentkort.E2E/ReklamationTests.cs#AvslagenReklamationGerUtbetalning` – every Then clause of scenario S02.
+  - **Verify**: `tests/Presentkort.E2E/ComplaintTests.cs#ApprovedComplaintGivesRefund` – every Then clause of scenario S01, with Inkorg contents and the besked list checked through the UI; `tests/Presentkort.E2E/ComplaintTests.cs#RejectedComplaintGivesPayout` – every Then clause of scenario S02.
   - **SATISFIES**: S01, S02
+
+
+## Implementation Observations
+
+#### Notes
+
+- Code names translated to English per ADR-011 (plan sharedDecision "Namn i koden (ADR-011)") before execution; scope unchanged.

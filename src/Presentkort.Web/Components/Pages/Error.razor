@@ -1,0 +1,23 @@
+@page "/error"
+@attribute [AvailableWithoutEmail]
+@using System.Diagnostics
+
+<PageHeader Title="Något gick fel" Back="/" />
+
+<section class="box">
+    <h1 class="heading">Något gick fel</h1>
+    <p>Ett oväntat fel inträffade. Försök igen om en stund.</p>
+    @if (!string.IsNullOrEmpty(_reference))
+    {
+        <p class="muted">Referens: <code>@_reference</code></p>
+    }
+</section>
+
+@code {
+    [CascadingParameter] private HttpContext? HttpContext { get; set; }
+
+    private string? _reference;
+
+    protected override void OnInitialized() =>
+        _reference = Activity.Current?.Id ?? HttpContext?.TraceIdentifier;
+}

@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+    <Using Include="Microsoft.Playwright" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="xunit.v3" />
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
+    <PackageReference Include="Testcontainers.PostgreSql" />
+    <PackageReference Include="Microsoft.Playwright" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../src/Presentkort.Web/Presentkort.Web.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The same test host as the integration suite: one database per app and the environment's settings set by the test. -->
+    <Compile Include="../Presentkort.Tests/TestHost/PostgresContainer.cs" Link="TestHost/PostgresContainer.cs" />
+    <Compile Include="../Presentkort.Tests/TestHost/PresentkortApp.cs" Link="TestHost/PresentkortApp.cs" />
+  </ItemGroup>
+
+</Project>

@@ -22,7 +22,7 @@
 - `docs/specs/mvp-tryggt-kop-och-salj/prd.md#fr5-bläddra-bland-annonser` – the list, filter, empty-state and kod-visibility criteria; the automatic removal belongs to story S04.
 - `docs/specs/mvp-tryggt-kop-och-salj/prd.md#non-functional-requirements` – the kod and personnummer Security rows, the 360 px Usability row and the 500-annonser Performance row bind this story.
 - `docs/adrs/ADR-005-kod-encryption.md#decision` – AES-256-GCM with a key id per chiffertext, a separate HMAC key, the duplicate check on the HMAC column among the blocking statuses.
-- `docs/specs/mvp-tryggt-kop-och-salj/plan.json` – `sharedDecisions` "Normalisering av koden före HMAC" (what makes two koder the same, and the kod protector in story S01's shared project), "Mottagarkonto i Konton; spärr och borttagen handlare via applikationstjänst" (the Konton query and the gate on `/annonser/ny`) and "Namn på miljöns inställningar" (the key setting names).
+- `docs/specs/mvp-tryggt-kop-och-salj/plan.json` – `sharedDecisions` "Normalisering av koden före HMAC" (what makes two koder the same, and the kod protector this story builds in story S01's shared project `Presentkort.Shared`), "Mottagarkonto i Konton; spärr och borttagen handlare via applikationstjänst" (the Konton query and the gate on `/listings/new`) and "Namn på miljöns inställningar" (the key setting names).
 - `docs/wireframes/mvp-tryggt-kop-och-salj/` – design contract for the states this story owns: `annonslista.html` (with the two-column grid above 768 px), `annonslista-tom.html`, `handlarfilter.html`, `annons.html` without its Köpknapp block (story S05), `lagg-upp-annons.html` (both variants), `mina-annonser.html` (variants A and B), `min-annons-aktiv.html` without ✎, Ändra and Ta bort (story S04), `handlarlista.html` without Ta bort (story S09), and `plattformsagare.html` with only its Handlarlista row (stories S08 and S09 add the others). Page chrome per `page-inventory.md#shared-navigation-and-page-chrome`.
 - `docs/DECISIONS.md#still-current` – timestamps in UTC; Swedish time only for display and the end of giltighetsdatum.
 
@@ -51,7 +51,7 @@
 
 - **S05 [OC02] Lägg upp kräver inloggning och öppnat mottagarkonto**
   - **Given** a logged-out visitor, and separately logged-in konton whose mottagarkonto is missing, `ansökt` or `nekat`
-  - **When** each chooses Lägg upp annons from Mina annonser, opens Lägg upp annons by its address `/annonser/ny`, or posts an annons directly
+  - **When** each chooses Lägg upp annons from Mina annonser, opens Lägg upp annons by its address `/listings/new`, or posts an annons directly
   - **Then** the visitor is sent to Logga in and returns to Lägg upp annons after the login; each konto without an öppnat mottagarkonto is sent to story S02's mottagarkonto page; and no annons is stored
 
 - **S06 [OC02] Ogiltiga fält nekas med orsak vid fältet**
@@ -109,7 +109,7 @@
 ### Work Areas
 - Shared project `Presentkort.Shared` (story S01's): the kod protector (AES-GCM), so Affär can keep its own encrypted copy (story S05).
 - Annonser module: handlare and annons persistence with migrations, the HMAC over the normalized kod, and the public functions for handlarlista, lägga upp and the queries the pages use.
-- Web host: start page as Annonslista with the handlarfilter, Annons, Sälj (Mina annonser), Lägg upp annons (replacing story S02's placeholder at `/annonser/ny`), Min annons, Plattformsägare and Handlarlista pages; the plattformsägarlösenord's success target; kod key settings validation.
+- Web host: start page as Annonslista with the handlarfilter, Annons, Sälj (Mina annonser), Lägg upp annons (replacing story S02's placeholder at `/listings/new`), Min annons, Plattformsägare and Handlarlista pages; the plattformsägarlösenord's success target; kod key settings validation.
 - Test projects: integration tests for Annonser and the kod protection; Playwright journeys at 360 px.
 
 ### What We're NOT Doing
@@ -118,7 +118,7 @@
 - Min annons for `såld`, `reserverad` and `borttagen` (`min-annons-sald.html`) – stories S04 and S05; their rows in Mina annonser link to the routes those stories build.
 - Removing a handlare, re-adding a removed one, the "om handlaren finns på listan" flag and Ta bort on Handlarlista – story S09.
 - The spärr gate on Lägg upp and the `sparrat-konto.html` page – story S09, which extends Konton's "får lägga upp" query that this story calls.
-- The mottagarkonto page, Konton's mottagarkonto status and "får lägga upp" query, and the gate on `/annonser/ny` – story S02 builds them; this story replaces the placeholder behind the gate and asks the same query again in the post.
+- The mottagarkonto page, Konton's mottagarkonto status and "får lägga upp" query, and the gate on `/listings/new` – story S02 builds them; this story replaces the placeholder behind the gate and asks the same query again in the post.
 - Reklamationer and Konton och spärr rows on Plattformsägare – stories S08 and S09.
 - The guard that searches mejl and logs for the kod – story S04, which sends the first mejl; this story still never logs the kod.
 - Pagination or search in Annonslistan – prototype scale (`docs/PRODUCT.md#proportionality`, tiotals–hundratals annonser), and SC04 covers 500.
@@ -128,7 +128,7 @@
 
 ## Architecture Decision
 
-**Approach**: Annonser (with Handlarlista) owns handlare and annons tables, computes the HMAC from the HMAC key over the handlare id and the normalized kod, and has a partial unique index on the HMAC column for the three blocking statuses that backs the duplicate check. The kod protector, which encrypts with the active AES-GCM key and tags each chiffertext with its key id, lives in story S01's shared project `Presentkort.Shared` from the start, so Affär can use it for its own copy (story S05). Lägg upp annons at `/annonser/ny` sits behind story S02's gate on GET, and the post asks Konton's "får lägga upp" query again. All pages are static SSR (ADR-002); the handlarfilter is a bottom sheet driven by the query string, so the selected handlare is a bookmarkable address. Keys bind from `Kod:AktivtNyckelId`, `Kod:Krypteringsnycklar:<id>` (base64, 32 bytes each) and `Kod:HmacNyckel` (base64, 32 bytes), the names in the plan's shared decision "Namn på miljöns inställningar" that story S10 sets as app settings.
+**Approach**: Annonser (with Handlarlista) owns handlare and annons tables, computes the HMAC from the HMAC key over the handlare id and the normalized kod, and has a partial unique index on the HMAC column for the three blocking statuses that backs the duplicate check. The kod protector (`GiftCardCodeProtector`), which encrypts with the active AES-GCM key and tags each chiffertext with its key id, is built by this story in the shared project `Presentkort.Shared`, so Affär can use it for its own copy (story S05). Lägg upp annons at `/listings/new` sits behind story S02's gate on GET, and the post asks Konton's "får lägga upp" query again. All pages are static SSR (ADR-002); the handlarfilter is a bottom sheet driven by the query string, so the selected handlare is a bookmarkable address. Keys bind from `GiftCardCode:ActiveKeyId`, `GiftCardCode:EncryptionKeys:<id>` (base64, 32 bytes each) and `GiftCardCode:HmacKey` (base64, 32 bytes), the names in the plan's shared decision "Namn på miljöns inställningar" that story S10 sets as app settings. Routes and code names (ADR-011): the start page Annonslista at `/` with the handlarfilter as `?merchant={id}`, Annons at `/listings/{id}`, Mina annonser at `/my-listings` (story S01's navigation), Min annons at `/my-listings/{id}`, Plattformsägare at `/platform-owner` (the address story S01's Mer row "Plattformsägare (aktiv)" already links to, `Paths.PlatformOwner`, internal to `Presentkort.Accounts`) and Handlarlista at `/merchants`; tables `listings_merchant` and `listings_listing` in `Presentkort.Listings`; the annons status is stored as `Active`, `Reserved`, `Sold` or `Removed` (aktiv, reserverad, såld, borttagen).
 **Why this over the floor**: The floor, storing the kod as text with an equality check, is ruled out by the NFR Security row ("Koden är en värdehandling och lagras krypterad") and ADR-005; a check-then-insert duplicate test alone is ruled out by FR3's duplicate criterion under concurrent posts, hence SC02's index.
 
 ASSUMPTION: The HMAC input is the handlare's id and the normalized kod, so a handlare's identity, not its name, scopes the duplicate check – story S09 re-adding a removed handlare as a new row would let a kod from its old annonser be laid up again, which FR3 permits only if those annonser are `borttagen`, and story S09 decides whether re-adding reuses the row.
@@ -146,51 +146,58 @@ ASSUMPTION: The HMAC input is the handlare's id and the normalized kod, so a han
 ### Implementation Tasks
 
 - **TI01** Annonser stores handlare (namn, unique case-insensitively after trimming) and offers public functions to add a handlare and list the handlarlista in Swedish order with each handlare's number of aktiva annonser. Follows story S01's per-module DbContext and migrations pattern.
-  - **Verify**: `tests/Presentkort.Tests/Annonser/HandlarlistaTests.cs#LaggTillOchListaHandlare` – adding gives scenario S02's order and counts, and " åhléns " beside Åhléns and an empty name are refused per scenario S03 with nothing stored.
+  - **Verify**: `tests/Presentkort.Tests/Listings/MerchantListTests.cs#AddAndListMerchants` – adding gives scenario S02's order and counts, and " åhléns " beside Åhléns and an empty name are refused per scenario S03 with nothing stored.
   - **SATISFIES**: S02, S03
 
-- **TI02** Plattformsägare (Handlarlista row with "N handlare") and Handlarlista (add form with the wireframe's hint, error at the field, list without Ta bort) exist behind story S01's plattformsägare policy, and a correct plattformsägarlösenord now lands on Plattformsägare instead of Mer. Depends on TI01.
-  - **Verify**: `tests/Presentkort.E2E/HandlarlistaTests.cs#PlattformsagarenLaggerTillHandlare` – scenarios S02 and S03 at 360 px; `tests/Presentkort.Tests/Annonser/HandlarlistaAtkomstTests.cs#PlattformsagarsidornaKraverRollen` – scenario S04 for both pages and the direct post.
+- **TI02** Plattformsägare (Handlarlista row with "N handlare") and Handlarlista (add form with the wireframe's hint, error at the field, list without Ta bort) exist behind story S01's plattformsägare policy, and a correct plattformsägarlösenord now lands on Plattformsägare instead of Mer. Plattformsägare's route is `/platform-owner`, so Mer's "Plattformsägare (aktiv)" row reaches it instead of the not-found page, and it replaces the test-only page `/test/platform-owner` (`PresentkortApp.PlatformOwnerTestPage`) in story S01's proofs `tests/Presentkort.Tests/Accounts/PlatformOwnerRoleTests.cs#RoleCannotBeReachedWithBankIdAlone` and `tests/Presentkort.E2E/PlatformOwnerTests.cs#CorrectAndWrongPassword`, after which the test host's startup filter for it is removed. Depends on TI01.
+  - **Verify**: `tests/Presentkort.E2E/MerchantListTests.cs#PlatformOwnerAddsMerchant` – scenarios S02 and S03 at 360 px, entering Plattformsägare once after the password and once more from Mer's "Plattformsägare (aktiv)" row at `/platform-owner`; story S01's two proofs above pass against `/platform-owner`; `tests/Presentkort.Tests/Listings/MerchantListAccessTests.cs#PlatformOwnerPagesRequireRole` – scenario S04 for both pages and the direct post.
   - **SATISFIES**: S02, S03, S04
 
 - **TI03** A kod protector in story S01's shared project `Presentkort.Shared` encrypts and decrypts the kod with AES-256-GCM tagged by key id, and Annonser computes the HMAC over the handlare id and the kod normalized per the plan's "Normalisering av koden före HMAC"; the keys are validated at startup. Tests use generated keys.
-  - **Verify**: `tests/Presentkort.Tests/Annonser/KodskyddTests.cs#KrypteraAvkrypteraOchNormaliseradHmac` – round trip, a chiffertext under an older key id still decrypts after the active id changes, `abcd-1234 ` and `ABCD1234` give the same HMAC at one handlare and different ones at two; `tests/Presentkort.Tests/Annonser/KodskyddTests.cs#VagrarStartaUtanGiltigaNycklar` – each missing or wrong-length key fails host start naming the setting.
+  - **Verify**: `tests/Presentkort.Tests/Listings/GiftCardCodeProtectionTests.cs#EncryptDecryptAndNormalizedHmac` – round trip, a chiffertext under an older key id still decrypts after the active id changes, `abcd-1234 ` and `ABCD1234` give the same HMAC at one handlare and different ones at two; `tests/Presentkort.Tests/Listings/GiftCardCodeProtectionTests.cs#RefusesToStartWithoutValidKeys` – each missing or wrong-length key fails host start naming the setting.
   - **SATISFIES**: SC01, SC03
 
-- **TI04** Annonser stores annonser (säljare's konto id, handlare, saldo and pris in whole kronor, giltighetsdatum, encrypted kod, HMAC, status, created and changed in UTC) with a partial unique index on the HMAC for `aktiv`, `reserverad` and `såld`, and a lägga-upp function that validates FR3's rules and maps a unique violation to the duplicate error. Depends on TI01, TI03.
+- **TI04** Annonser stores annonser (säljare's konto id, handlare, saldo and pris in whole kronor, giltighetsdatum, encrypted kod, HMAC, status, created and changed in UTC) with a partial unique index on the HMAC for `Active`, `Reserved` and `Sold`, and a lägga-upp function that validates FR3's rules and maps a unique violation to the duplicate error. Depends on TI01, TI03.
   - ASSUMPTION: A kod that is empty after normalization counts as missing ("Obligatoriskt") – a source rule for minimum kod length would replace it.
   - ASSUMPTION: The saldo message is "Saldot ska vara större än 0." and a non-integer saldo or pris is refused with "Ange beloppet i hela kronor." – the PRD fixes whole kronor but no wording.
-  - **Verify**: `tests/Presentkort.Tests/Annonser/LaggaUppTests.cs#GiltighetsdatumetGallerTillDagensSlutSvenskTid` – scenario S07 with a fixed `TimeProvider`; `tests/Presentkort.Tests/Annonser/LaggaUppTests.cs#SammaKodHosSammaHandlareNekas` – scenario S08 for each status, with the existing annons's status set through Annonser's persistence; `tests/Presentkort.Tests/Annonser/LaggaUppTests.cs#SamtidigaUppläggAvSammaKod` – SC02 with two parallel calls storing one annons; `tests/Presentkort.Tests/Annonser/LaggaUppTests.cs#KodenLagrasBaraKrypterad` – SC01: no text column of the annons table contains the kod or its normalized form.
+  - **Verify**: `tests/Presentkort.Tests/Listings/PublishTests.cs#ValidUntilLastsToEndOfDaySwedishTime` – scenario S07 with a fixed `TimeProvider`; `tests/Presentkort.Tests/Listings/PublishTests.cs#SameCodeAtSameMerchantRefused` – scenario S08 for each status, with the existing annons's status set through Annonser's persistence; `tests/Presentkort.Tests/Listings/PublishTests.cs#ConcurrentPublishOfSameCode` – SC02 with two parallel calls storing one annons; `tests/Presentkort.Tests/Listings/PublishTests.cs#CodeStoredOnlyEncrypted` – SC01: no text column of the annons table contains the kod or its normalized form.
   - **SATISFIES**: S07, S08, SC01, SC02
 
-- **TI05** Lägg upp annons at `/annonser/ny` replaces story S02's placeholder behind story S02's gate, so a logged-out visitor goes to Logga in with the return address and a konto that the "får lägga upp" query refuses goes to the mottagarkonto page, on GET; the post applies the same refusals. Depends on TI04.
-  - **Verify**: `tests/Presentkort.Tests/Annonser/LaggUppGrindTests.cs#KraverInloggningOchOppnatMottagarkonto` – scenario S05 for missing, `ansökt` and `nekat` mottagarkonto and the logged-out visitor, with no annons stored after a direct post; `cmd: dotnet test tests/Presentkort.Tests --filter FullyQualifiedName~Arkitektur` – SC05 passes with Annonser's new types.
+- **TI05** Lägg upp annons at `/listings/new` replaces story S02's placeholder behind story S02's gate, so a logged-out visitor goes to Logga in with the return address and a konto that the "får lägga upp" query refuses goes to the mottagarkonto page, on GET; the post applies the same refusals. Depends on TI04.
+  - **Verify**: `tests/Presentkort.Tests/Listings/PublishGateTests.cs#RequiresLoginAndOpenedRecipientAccount` – scenario S05 for missing, `ansökt` and `nekat` mottagarkonto and the logged-out visitor, with no annons stored after a direct post; `cmd: dotnet test --project tests/Presentkort.Tests -- --filter-class "*.ModuleBoundaryTests"` – SC05 passes with `Presentkort.Listings`' new types.
   - **SATISFIES**: S05, SC05
 
 - **TI06** Lägg upp annons offers only handlare on the handlarlista, shows the wireframe's hints with N in readable form, shows each error under its field with the entered values kept, and on success opens the seller's Min annons. Depends on TI05.
   - ASSUMPTION: N is shown in the largest whole unit that fits ("7 dagar", "10 minuter", "2 timmar", "5 sekunder") by one duration formatter, which stories S05 and S06 reuse for the reservationstid – a request for another format changes that formatter.
-  - **Verify**: `tests/Presentkort.E2E/LaggUppAnnonsTests.cs#OgiltigaFaltNekasMedOrsak` – each case of scenario S06 at 360 px, including the tampered handlare id posted outside the form.
+  - **Verify**: `tests/Presentkort.E2E/PublishListingTests.cs#InvalidFieldsRefusedWithReason` – each case of scenario S06 at 360 px, including the tampered handlare id posted outside the form.
   - **SATISFIES**: S06
 
 - **TI07** The start page is Annonslista: aktiva annonser newest first with count line, the handlarfilter bottom sheet with Alla handlare preselected and counts, the filter chip naming the chosen handlare, the empty states, and a two-column grid above 768 px. Depends on TI04.
   - ASSUMPTION: The empty state without filter reads "Det finns inga annonser just nu." with the Sälj link – the wireframe shows only the filtered case.
   - ASSUMPTION: A filter address naming an unknown handlare id shows the unfiltered list – a request to show the empty state instead changes one branch.
-  - **Verify**: `tests/Presentkort.E2E/AnnonslistaTests.cs#NyastForstFilterOchTomtLage` – scenarios S09, S10 and S11 at 360 px, and the grid at 1280 px.
+  - **Verify**: `tests/Presentkort.E2E/BrowseListingsTests.cs#NewestFirstFilterAndEmptyState` – scenarios S09, S10 and S11 at 360 px, and the grid at 1280 px.
   - **SATISFIES**: S09, S10, S11
 
 - **TI08** The Annons page shows handlare, pris, saldo, giltighetsdatum, Upplagd, the kod notice and the Tryggt köp box, never the kod or seller identity; an annons that is not `aktiv`, or does not exist, gives the app's not-found page to everyone but its seller. Depends on TI07.
   - ASSUMPTION: A non-aktiv annons is not found for others – story S05 shows `reserverad` as "går inte att köpa just nu" and may change this branch.
-  - **Verify**: `tests/Presentkort.E2E/AnnonsTests.cs#KodenOchSaljarenSynsBaraForSaljaren` – scenario S12, asserting on the full HTML of each response for Karl and the logged-out visitor.
+  - **Verify**: `tests/Presentkort.E2E/ListingTests.cs#CodeAndSellerVisibleOnlyToSeller` – scenario S12, asserting on the full HTML of each response for Karl and the logged-out visitor.
   - **SATISFIES**: S12
 
-- **TI09** Sälj always opens Mina annonser, for every logged-in konto, with the four status tabs and counts, the empty state, + Lägg upp annons linking to `/annonser/ny`, and rows that open Min annons for an aktiv annons; Min annons shows the seller their own aktiv annons with the decrypted kod and refuses any other konto. Depends on TI04, TI06.
-  - **Verify**: `tests/Presentkort.E2E/MinaAnnonserTests.cs#MinaAnnonserPerStatus` – scenario S13, with the `såld` and `borttagen` annonser set through Annonser's persistence; `tests/Presentkort.E2E/AnnonsTests.cs#KodenOchSaljarenSynsBaraForSaljaren` – also covers Min annons refused to Karl.
+- **TI09** Sälj always opens Mina annonser, for every logged-in konto, with the four status tabs and counts, the empty state, + Lägg upp annons linking to `/listings/new`, and rows that open Min annons for an aktiv annons; Min annons shows the seller their own aktiv annons with the decrypted kod and refuses any other konto. Depends on TI04, TI06.
+  - **Verify**: `tests/Presentkort.E2E/MyListingsTests.cs#MyListingsByStatus` – scenario S13, with the `såld` and `borttagen` annonser set through Annonser's persistence; `tests/Presentkort.E2E/ListingTests.cs#CodeAndSellerVisibleOnlyToSeller` – also covers Min annons refused to Karl.
   - **SATISFIES**: S12, S13
 
 - **TI10** Annonslistan meets the NFR Performance threshold at 500 aktiva annonser. Depends on TI07.
-  - **Verify**: `tests/Presentkort.Tests/Annonser/AnnonslistaPrestandaTests.cs#Svarar500AnnonserUnderEnSekund` – against the Testcontainers PostgreSQL with 500 aktiva annonser over 6 handlare, 50 warm requests each with and without filter give p95 under 1 s.
+  - **Verify**: `tests/Presentkort.Tests/Listings/BrowseListingsPerformanceTests.cs#Answers500ListingsUnderOneSecond` – against the Testcontainers PostgreSQL with 500 aktiva annonser over 6 handlare, 50 warm requests each with and without filter give p95 under 1 s.
   - **SATISFIES**: SC04
 
 - **TI11** The Playwright suite runs scenario S01 end to end at 360 px on Kestrel with a Testcontainers PostgreSQL and nothing doubled; the öppnat mottagarkonto comes from story S02's betalsimulator flow or its public functions, and the handlare from TI01's function. Depends on TI06, TI08, TI09.
-  - **Verify**: `tests/Presentkort.E2E/LaggUppAnnonsTests.cs#SaljarenLaggerUppOchAnnonsenSynsForAlla` – every Then clause of scenario S01, with the full HTML of the visitor's pages searched for the kod, namn and personnummer.
+  - **Verify**: `tests/Presentkort.E2E/PublishListingTests.cs#SellerPublishesAndListingVisibleToAll` – every Then clause of scenario S01, with the full HTML of the visitor's pages searched for the kod, namn and personnummer.
   - **SATISFIES**: S01
+
+
+## Implementation Observations
+
+#### Notes
+
+- Code names translated to English per ADR-011 (plan sharedDecision "Namn i koden (ADR-011)") before execution; scope unchanged.

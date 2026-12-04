@@ -115,7 +115,7 @@
 - **SC01** Annonser hands out the kod only through its markera-såld function for the reserving reservation, called only by Affär; no other public function of Annonser returns a sold annons's kod, and no module but Affär calls that one (ADR-001, `docs/DOMAIN-MAP.md` Annonser→Affär).
 - **SC02** The kvarhållen change is one transaction: when any step after the annons is set to såld fails, the annons stays reserverad, no affär exists and the besked is not marked handled, so a redelivery can complete it.
 - **SC03** The kod appears in no mejl and no log line written during this story's flows, checked by story S04's guard extended with them (NFR Security).
-- **SC04** Affär reaches the betalleverantör only through a port Affär defines: the skyddslager (`Presentkort.Betalleverantor`) implements it and the host wires it, Affär never references the skyddslager project, and the architecture test allows the skyddslager to reference Affär's and Konton's public types and forbids Affär → skyddslager (ADR-001, `plan.json#sharedDecisions`).
+- **SC04** Affär reaches the betalleverantör only through a port Affär defines: the skyddslager (`Presentkort.PaymentProvider`) implements it and the host wires it, Affär never references the skyddslager project, and the architecture test allows the skyddslager to reference Affär's and Konton's public types and forbids Affär → skyddslager (ADR-001, `plan.json#sharedDecisions`).
 
 
 ## Scope & Boundaries
@@ -140,7 +140,7 @@
 
 ## Architecture Decision
 
-**Approach**: Affär owns the Köp application service and the reservation record (köpare, start, betalning skapad begärd and kvitterad, utfall, tidpunkt) and the affär; Annonser owns the annons status and exposes reservera, släpp and markera-såld as conditional updates keyed on the reservation id, so a besked for an ended reservation changes nothing. Affär reaches the betalleverantör through a port it defines and the skyddslager implements (SC04): it records the request in its transaction, calls after commit, and the poller retries a request the betalleverantör has not acknowledged; creating a betalning carries the reservation reference as idempotency key, which the simulator dedups on, and besked refer to that reference. On kvarhållen, the skyddslager calls Affär, which in one transaction marks the annons såld, receives the kod from Annonser, stores its own copy encrypted with the kod protector in story S01's shared project (ADR-005), sets kod utlämnad and reklamationstidens slut = handled-time + reklamationstid; mejl go after commit. Väntar på besked is a static SSR page that refreshes every 3 seconds until the reservation has an utfall.
+**Approach**: Affär owns the Köp application service and the reservation record (köpare, start, betalning skapad begärd and kvitterad, utfall, tidpunkt) and the affär; Annonser owns the annons status and exposes reservera, släpp and markera-såld as conditional updates keyed on the reservation id, so a besked for an ended reservation changes nothing. Affär reaches the betalleverantör through a port it defines and the skyddslager implements (SC04): it records the request in its transaction, calls after commit, and the poller retries a request the betalleverantör has not acknowledged; creating a betalning carries the reservation reference as idempotency key, which the simulator dedups on, and besked refer to that reference. On kvarhållen, the skyddslager calls Affär, which in one transaction marks the annons såld, receives the kod from Annonser, stores its own copy encrypted with the kod protector in the shared project `Presentkort.Shared`, which story S03 builds there (ADR-005), sets kod utlämnad and reklamationstidens slut = handled-time + reklamationstid; mejl go after commit. Väntar på besked is a static SSR page that refreshes every 3 seconds until the reservation has an utfall.
 **Why this over the floor**: The floor – Annonser selling its own annons and keeping the kod – is ruled out by the Domain Map's Annonser→Affär relationship ("Koden lämnas bara ut till Affär") and by later stories reading the kod from the affär (story S08); an interactive page for waiting is ruled out by ADR-002 ("Interactive Server används bara på sidor som tydligt vinner på det") and by the buyer arriving from an external redirect; Affär calling the skyddslager directly is ruled out by the shared decision "Affär refererar aldrig skyddslagret", and calling inside the transaction by a real betalleverantör never being inside the platform's transaction.
 **Flow**:
 1. Annons page posts Köp with the pris, saldo and giltighetsdatum it showed → Affär's Köp service: same buyer's open reservation → step 2 for its betalning; else Annonser.reservera (aktiv, not the seller, shown fields unchanged, giltighet ≥ reklamationstid) creates the reservation and records "betalning skapad" as begärd in the same transaction.
@@ -164,56 +164,63 @@ ASSUMPTION: Affär owns the reservation record and Annonser only the reserverad 
 
 ### Implementation Tasks
 
-- **TI01** Annonser offers Affär reservera, släpp reservation and markera såld och lämna ut koden, each a conditional update on the annons and the reservation id, refusing with a reason (inte aktiv, ändrad with the current values, giltighet för nära, egen annons).
+- **TI01** Annonser offers Affär reservera, släpp reservation and markera såld och lämna ut koden (`Reserve`, `ReleaseReservation`, `MarkSoldAndHandOutCode`), each a conditional update on the annons and the reservation id, refusing with a reason (inte aktiv, ändrad with the current values, giltighet för nära, egen annons).
   - ASSUMPTION: "Ändrad sedan köparen öppnade den" compares the buyer-visible pris, saldo and giltighetsdatum the annons page showed, so a kod-only change does not refuse the buyer – a ruling that any change counts would compare the ändrad tidpunkt instead.
-  - **Verify**: `tests/Presentkort.Tests/Annonser/ReservationTests.cs#ReserveraSlappOchMarkeraSald` – each refusal reason, release and såld only for the matching reservation id, and markera såld returning the kod once; `tests/Presentkort.Tests/Annonser/ReservationTests.cs#SamtidigaKopGerEnReservation` – 10 parallel reservera calls on one annons give exactly one success on a real PostgreSQL.
+  - **Verify**: `tests/Presentkort.Tests/Listings/ReservationTests.cs#ReserveReleaseAndMarkSold` – each refusal reason, release and såld only for the matching reservation id, and markera såld returning the kod once; `tests/Presentkort.Tests/Listings/ReservationTests.cs#ConcurrentBuysGiveOneReservation` – 10 parallel reservera calls on one annons give exactly one success on a real PostgreSQL.
   - **SATISFIES**: S05, S06, S07, S10
 
 - **TI02** Affär stores reservations and affärer through its own migrations and defines the betalleverantör port, which the skyddslager implements and the host wires; its Köp service reserves for a logged-in buyer and records "betalning skapad" as begärd in the same transaction, then after commit creates the betalning through the port keyed on the reservation reference and marks it kvitterad; the poller retries an unacknowledged request; a repeated Köp by the same buyer on their own open reservation returns its betalning, creating it when missing; a failed creation shows the buyer an error with Försök igen. Depends on TI01.
   - ASSUMPTION: The error reads "Betalningen kunde inte startas." with Försök igen – no wireframe gives the text, and the user's wording replaces it.
-  - **Verify**: `tests/Presentkort.Tests/Affar/KopTests.cs#KopReserverarOchStartarBetalning` – a reservation with its betalning kvitterad, annons reserverad, the simulator betalning holding saldo and pris; a second Köp by the same buyer returns the same betalning and no new reservation; the seller's own Köp is refused; a failing port call leaves the reservation with the request unacknowledged and the error shown, and both a repeated Köp and a poller pass then create exactly one betalning for the reservation reference; `tests/Presentkort.Tests/Arkitektur/ModulgranserTests.cs#ModulerBerorBaraPaVarandrasPublikaFunktioner` – passes with the skyddslager referencing Affär's public port, and a temporary reference from Affär to `Presentkort.Betalleverantor` makes it fail (checked once, then removed).
+  - **Verify**: `tests/Presentkort.Tests/Deals/BuyTests.cs#BuyReservesAndStartsPayment` – a reservation with its betalning kvitterad, annons reserverad, the simulator betalning holding saldo and pris; a second Köp by the same buyer returns the same betalning and no new reservation; the seller's own Köp is refused; a failing port call leaves the reservation with the request unacknowledged and the error shown, and both a repeated Köp and a poller pass then create exactly one betalning for the reservation reference; `tests/Presentkort.Tests/Architecture/ModuleBoundaryTests.cs#ModulesDependOnlyOnEachOthersPublicFunctions` – passes with the skyddslager referencing Affär's public port, and a temporary reference from Affär to `Presentkort.PaymentProvider` makes it fail (checked once, then removed).
   - **SATISFIES**: S03, S04, SC04
 
 - **TI03** The betalsimulator creates one betalning per reservation reference (a repeated create returns the existing one); its payment page shows saldo, Att betala and how long the reservation holds, offers Lyckas, Misslyckas and Avbryt once per betalning, queues the matching besked with a unique id and the reservation reference, lists it in the besked list with Skicka igen, and returns the buyer to Väntar på besked. Pattern: story S02's mottagarkonto simulator page and besked.
   - ASSUMPTION: A betalning accepts one outcome; a second choice shows that the outcome is already chosen – story S06 adds the refusal after an avbrott on top.
   - ASSUMPTION: The reservationstid is shown with story S03's duration formatter (largest whole unit), so a test with seconds shows "5 sekunder" – a fixed text from the user would drop the setting from the copy.
-  - **Verify**: `tests/Presentkort.Tests/Simulatorer/BetalningTests.cs#UtfallKoarEttBeskedPerBetalning` – two creates with one reservation reference give one betalning, each outcome queues one besked of its type, a second choice queues nothing, and Skicka igen queues the same besked id again.
+  - **Verify**: `tests/Presentkort.Tests/Simulators/PaymentTests.cs#OutcomeQueuesOneMessagePerPayment` – two creates with one reservation reference give one betalning, each outcome queues one besked of its type, a second choice queues nothing, and Skicka igen queues the same besked id again.
   - **SATISFIES**: S01, S08, S09
 
 - **TI04** The skyddslager translates kvarhållen into Affär's one-transaction hand-over (annons såld, affär in kod utlämnad with the encrypted kod, utlämnad tidpunkt and reklamationstidens slut), misslyckad and avbruten into the reservation's utfall and a released annons, ignores a besked whose reservation already has an utfall, and handles a besked id once. Depends on TI02, TI03.
-  - **Verify**: `tests/Presentkort.Tests/Affar/BeskedTests.cs#KvarhallenSkaparAffarenEnGang` – one affär with reklamationstidens slut = handled time + reklamationstid, annons såld, also when less than reklamationstid remains to giltighetsdatum, and a redelivered besked id changes nothing; `tests/Presentkort.Tests/Affar/BeskedTests.cs#MisslyckadAvbrutenOchSentBesked` – each gives an aktiv annons and no affär, and a late besked for an ended reservation leaves a newer reservation untouched; `tests/Presentkort.Tests/Affar/BeskedTests.cs#FelEfterSaldRullarTillbakaAllt` – a fault injected after the annons is set såld leaves it reserverad, no affär, and the besked unhandled.
+  - **Verify**: `tests/Presentkort.Tests/Deals/PaymentMessageTests.cs#HeldPaymentCreatesDealOnce` – one affär with reklamationstidens slut = handled time + reklamationstid, annons såld, also when less than reklamationstid remains to giltighetsdatum, and a redelivered besked id changes nothing; `tests/Presentkort.Tests/Deals/PaymentMessageTests.cs#FailedCancelledAndLateMessage` – each gives an aktiv annons and no affär, and a late besked for an ended reservation leaves a newer reservation untouched; `tests/Presentkort.Tests/Deals/PaymentMessageTests.cs#FaultAfterSoldRollsBackEverything` – a fault injected after the annons is set såld leaves it reserverad, no affär, and the besked unhandled.
   - **SATISFIES**: S08, S09, S10, S11, SC02
 
 - **TI05** After the kvarhållen commit, Notifieringar gets the buyer's and the seller's events with dedupliceringsnyckel affär + händelsetyp, linking to the affär and the seller's annons. Depends on TI04. Pattern: story S04's "annons borttagen" event.
   - ASSUMPTION: Subjects are "Koden har lämnats ut" and "Din annons är såld", each body naming handlare, saldo and pris – the user's wording replaces the text only.
-  - **Verify**: `tests/Presentkort.Tests/Notifieringar/BetalningenHallsKvarTests.cs#EttMejlVarTillKoparOchSaljareUtanKoden` – after the besked is handled twice, each Inkorg holds one mejl with the right link and neither contains the kod raw or normalized.
+  - **Verify**: `tests/Presentkort.Tests/Notifications/PaymentHeldTests.cs#OneEmailEachToBuyerAndSellerWithoutCode` – after the besked is handled twice, each Inkorg holds one mejl with the right link and neither contains the kod raw or normalized.
   - **SATISFIES**: S15, S09
 
 - **TI06** The annons page shows the Köp variant for the viewer (Köp för {pris}, Logga in med BankID för att köpa with return to the annons, or Det här är din annons) and posts Köp with the shown values; a refusal renders variant A, B or C of annons-inte-köpbar. Depends on TI02.
-  - **Verify**: `tests/Presentkort.E2E/KopTests.cs#KopVarianterOchNekadeKop` – scenario S02's login and return, scenario S03's page, and variants A, B and C of scenarios S05, S06 and S07 including "ändrat från" on the changed fields and Köp för 450 kr reserving.
+  - **Verify**: `tests/Presentkort.E2E/BuyTests.cs#BuyVariantsAndRefusedBuy` – scenario S02's login and return, scenario S03's page, and variants A, B and C of scenarios S05, S06 and S07 including "ändrat från" on the changed fields and Köp för 450 kr reserving.
   - **SATISFIES**: S02, S03, S05, S06, S07
 
 - **TI07** Väntar på besked refreshes every 3 seconds and moves on to the affär or to Betalningen genomfördes inte (variants misslyckad and avbruten), both refusing any konto but the reservation's buyer. Depends on TI04.
-  - **Verify**: `tests/Presentkort.E2E/KopTests.cs#MisslyckadOchAvbrutenBetalning` – scenario S08 end to end at 360 px through the real webhook, including the annons back in the annonslista and bought again.
+  - **Verify**: `tests/Presentkort.E2E/BuyTests.cs#FailedAndCancelledPayment` – scenario S08 end to end at 360 px through the real webhook, including the annons back in the annonslista and bought again.
   - **SATISFIES**: S08
 
 - **TI08** The affär page shows scenario S12's views per role, the kod with Kopiera only to the buyer, and refuses everyone else; dates show in Swedish time. Depends on TI04.
   - ASSUMPTION: A refused konto gets the app's not-found page, so the address reveals nothing about the affär – a request for an explicit "Du har inte behörighet" page changes only the response.
-  - **Verify**: `tests/Presentkort.Tests/Affar/AffarSidanTests.cs#VemSerAffarenOchKoden` – the five viewers of scenario S12 over HTTP, the kod only in the buyer's response, and no personnummer or seller namn in any.
+  - **Verify**: `tests/Presentkort.Tests/Deals/DealPageTests.cs#WhoSeesDealAndCode` – the five viewers of scenario S12 over HTTP, the kod only in the buyer's response, and no personnummer or seller namn in any.
   - **SATISFIES**: S12
 
 - **TI09** Mina köp lists the logged-in buyer's affärer per scenario S13, with its empty state. Depends on TI04.
-  - **Verify**: `tests/Presentkort.Tests/Affar/MinaKopTests.cs#ListaOrdningOchKontrolleraKoden` – order, the single "Kontrollera koden" row lifted first, row links, another buyer's affärer absent, and the empty state.
+  - **Verify**: `tests/Presentkort.Tests/Deals/MyPurchasesTests.cs#ListOrderAndCheckTheCode` – order, the single "Kontrollera koden" row lifted first, row links, another buyer's affärer absent, and the empty state.
   - **SATISFIES**: S13
 
 - **TI10** The seller's Min annons, which story S04 built with its Reserverad variant, gains the Såld variant from Affär's public affär-for-annons function, with no Ändra or Ta bort and no buyer identity; this task extends story S04's page rather than rebuilding it. Depends on TI04.
-  - **Verify**: `tests/Presentkort.Tests/Annonser/MinAnnonsSaldTests.cs#ReserveradOchSaldVisarAffarensTillstand` – scenario S14 over HTTP, including the absence of the buyer's namn and personnummer.
+  - **Verify**: `tests/Presentkort.Tests/Listings/MyListingSoldTests.cs#ReservedAndSoldShowDealState` – scenario S14 over HTTP, including the absence of the buyer's namn and personnummer.
   - **SATISFIES**: S14
 
 - **TI11** The kod never leaves Annonser except through markera såld to Affär, and this story's flows add no kod to mejl or logs. Depends on TI04, TI05.
-  - **Verify**: `tests/Presentkort.Tests/Arkitektur/ModulgranserTests.cs#KodenLamnasBaraUtTillAffar` – fails if a module other than Affär references Annonser's markera-såld function or if another public Annonser function returns a sold annons's kod; story S04's kod guard test runs over scenario S01's and S08's flows with no hit in mejl or captured logs.
+  - **Verify**: `tests/Presentkort.Tests/Architecture/ModuleBoundaryTests.cs#CodeIsHandedOutOnlyToDeals` – fails if a module other than Affär references Annonser's markera-såld function or if another public Annonser function returns a sold annons's kod; story S04's kod guard test runs over scenario S01's and S08's flows with no hit in mejl or captured logs.
   - **SATISFIES**: SC01, SC03
 
 - **TI12** The Playwright suite buys an annons end to end at 360 px on Kestrel with a Testcontainers PostgreSQL, the poller delivering besked over HTTP to the webhook, with nothing doubled. Depends on TI06, TI07, TI08.
-  - **Verify**: `tests/Presentkort.E2E/KopTests.cs#KopMedKvarhallenBetalningLamnarUtKoden` – every Then clause of scenario S01, then Skicka igen on the kvarhållen besked leaving one affär and one mejl per party (scenario S09's first case).
+  - **Verify**: `tests/Presentkort.E2E/BuyTests.cs#BuyWithHeldPaymentHandsOutCode` – every Then clause of scenario S01, then Skicka igen on the kvarhållen besked leaving one affär and one mejl per party (scenario S09's first case).
   - **SATISFIES**: S01, S09
+
+
+## Implementation Observations
+
+#### Notes
+
+- Code names translated to English per ADR-011 (plan sharedDecision "Namn i koden (ADR-011)") before execution; scope unchanged.

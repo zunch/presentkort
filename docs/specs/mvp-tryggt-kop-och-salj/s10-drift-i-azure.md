@@ -21,9 +21,9 @@
 - `docs/adrs/ADR-009-test-stack.md#consequences` – Docker is needed in CI; Playwright is its own suite.
 - `docs/specs/mvp-tryggt-kop-och-salj/prd.md#in-scope` – the developer, not this story, runs the first real deploy against the Azure subscription.
 - `docs/specs/mvp-tryggt-kop-och-salj/plan.json` `sharedDecisions` "Namn på miljöns inställningar" – every setting the app reads, each of which the template sets.
-- `docs/specs/mvp-tryggt-kop-och-salj/s01-grund-och-inloggning-med-bankid.md#architecture-decision` – the setting names the app binds (`Installningar:*`, `Plattformsagare:Losenord`, `ConnectionStrings:Presentkort`).
-- `docs/specs/mvp-tryggt-kop-och-salj/s02-mottagarkonto-via-betalsimulatorn.md#architecture-decision` – `Betalsimulator:WebhookUrl` (the app's own address + `/betalleverantor/webhook`) and `Installningar:PollerIntervall`.
-- `docs/specs/mvp-tryggt-kop-och-salj/s03-handlarlista-lagga-upp-och-bladdra.md#architecture-decision` – the kod and HMAC key setting names (`Kod:*`).
+- `docs/specs/mvp-tryggt-kop-och-salj/s01-grund-och-inloggning-med-bankid.md#architecture-decision` – the setting names the app binds (`Settings:*`, `PlatformOwner:Password`, `ConnectionStrings:Presentkort`; S01 built them under these names, see its Implementation Observations).
+- `docs/specs/mvp-tryggt-kop-och-salj/s02-mottagarkonto-via-betalsimulatorn.md#architecture-decision` – `PaymentProviderSimulator:WebhookUrl` (the app's own address + `/payment-provider/webhook`) and `Settings:PollerInterval`.
+- `docs/specs/mvp-tryggt-kop-och-salj/s03-handlarlista-lagga-upp-och-bladdra.md#architecture-decision` – the kod and HMAC key setting names (`GiftCardCode:*`).
 
 
 ## Acceptance Scenarios
@@ -60,7 +60,7 @@
 - Web host: the `/health` endpoint and its database check.
 - `infra/`: the Bicep template, its parameters file and linter configuration.
 - `.github/workflows/`: the build, test and deploy workflow.
-- `tests/Presentkort.Tests/Drift/`: the health check and template-settings tests.
+- `tests/Presentkort.Tests/Operations/`: the health check and template-settings tests.
 - `CLAUDE.md`: Key Dev Commands rows for the template and workflow.
 
 ### What We're NOT Doing
@@ -85,8 +85,8 @@ ASSUMPTION: The template creates the deploy identity and its federated credentia
 ## Constraints & Gotchas
 
 - **Constraint**: The template's app settings carry every setting in the plan's shared decision "Namn på miljöns inställningar", and this story runs last, after story S09 – Workaround: scenario S03's test reads the names from the template, so a setting the app requires but the template lacks fails it.
-- **Constraint**: `Betalsimulator__WebhookUrl` is the site's own URL + `/betalleverantor/webhook`, and reading the web app's `defaultHostName` inside its own `siteConfig.appSettings` is a Bicep self-reference – Workaround: set all app settings through one child `Microsoft.Web/sites/config` resource named `appsettings`, or build the URL as `https://{name}.azurewebsites.net` from the name parameter.
-- **Constraint**: The kod and HMAC key names are the ones story S03 binds (`Kod:AktivtNyckelId`, `Kod:Krypteringsnycklar:<id>`, `Kod:HmacNyckel`), set as `Kod__AktivtNyckelId`, `Kod__Krypteringsnycklar__<id>` (one entry for the active key id) and `Kod__HmacNyckel`, keys as base64 of 32 random bytes, so ADR-005's key rotation adds a key id without renaming a setting.
+- **Constraint**: `PaymentProviderSimulator__WebhookUrl` is the site's own URL + `/payment-provider/webhook`, and reading the web app's `defaultHostName` inside its own `siteConfig.appSettings` is a Bicep self-reference – Workaround: set all app settings through one child `Microsoft.Web/sites/config` resource named `appsettings`, or build the URL as `https://{name}.azurewebsites.net` from the name parameter.
+- **Constraint**: The kod and HMAC key names are the ones story S03 binds (`GiftCardCode:ActiveKeyId`, `GiftCardCode:EncryptionKeys:<id>`, `GiftCardCode:HmacKey`), set as `GiftCardCode__ActiveKeyId`, `GiftCardCode__EncryptionKeys__<id>` (one entry for the active key id) and `GiftCardCode__HmacKey`, keys as base64 of 32 random bytes, so ADR-005's key rotation adds a key id without renaming a setting.
 - **Constraint**: Behind App Service the request reaches the app over HTTP, and story S01's secure cookie and local return address need the original scheme and host – Workaround: set `ASPNETCORE_FORWARDEDHEADERS_ENABLED` to `true` in the app settings.
 - **Constraint**: Swedish formatting (`sv-SE`) and Swedish time for giltighetsdatum (`docs/DECISIONS.md#still-current`) need ICU and time zone data at runtime – Workaround: never enable invariant globalization in the published app.
 - **Constraint**: The host shell is PowerShell, and `bicep` is the standalone Bicep CLI on `PATH`, not `az bicep` (not installed here) – Workaround: the workflow uses the Bicep CLI the GitHub runner provides; Key Dev Commands name `bicep` directly.
@@ -99,7 +99,7 @@ ASSUMPTION: The template creates the deploy identity and its federated credentia
 
 - **TI01** The web host maps an anonymous `/health` endpoint whose check opens a connection to the app's PostgreSQL through the shared persistence seam, returning the plain status text only.
   - It must sit outside story S01's Skapa konto gate and page chrome, and reach no module's internal types (story S01's architecture test, SC01 there, keeps passing).
-  - **Verify**: `tests/Presentkort.Tests/Drift/HalsokontrollTests.cs#FriskNarDatabasenNas` – scenario S01's status, body, no redirect and no chrome, against a Testcontainers PostgreSQL; `tests/Presentkort.Tests/Drift/HalsokontrollTests.cs#OfriskUtanDatabas` – scenario S02 after stopping the container, including that the body equals `Unhealthy` exactly.
+  - **Verify**: `tests/Presentkort.Tests/Operations/HealthCheckTests.cs#HealthyWhenDatabaseIsReachable` – scenario S01's status, body, no redirect and no chrome, against a Testcontainers PostgreSQL; `tests/Presentkort.Tests/Operations/HealthCheckTests.cs#UnhealthyWithoutDatabase` – scenario S02 after stopping the container, including that the body equals `Unhealthy` exactly.
   - **SATISFIES**: S01, S02
 
 - **TI02** `infra/main.bicep` provisions the plan, web app and PostgreSQL Flexible Server of SC01, with a linter configuration that keeps the core rules on.
@@ -107,9 +107,9 @@ ASSUMPTION: The template creates the deploy identity and its federated credentia
   - **Verify**: `cmd: bicep build infra/main.bicep --stdout` – compiles, and the JSON holds every SC01 property and value; `cmd: bicep lint infra/main.bicep` – exits 0 with no warning lines.
   - **SATISFIES**: SC01, SC02
 
-- **TI03** The web app's app settings carry `ConnectionStrings__Presentkort` (a plain app setting, not a connection-string entry) to the `presentkort` database with SSL required, `Installningar__Reklamationstid`, `Installningar__Paminnelsetid`, `Installningar__Reservationstid`, `Installningar__PollerIntervall`, `Plattformsagare__Losenord`, `Betalsimulator__WebhookUrl` (the site's own URL + `/betalleverantor/webhook`, per the Constraints), the three kod key settings of the Constraints (`Kod__AktivtNyckelId`, `Kod__Krypteringsnycklar__<id>`, `Kod__HmacNyckel`) and `ASPNETCORE_FORWARDEDHEADERS_ENABLED`, from parameters, with `infra/main.bicepparam` reading each secret from an environment variable. Depends on TI01, TI02.
+- **TI03** The web app's app settings carry `ConnectionStrings__Presentkort` (a plain app setting, not a connection-string entry) to the `presentkort` database with SSL required, `Settings__ComplaintPeriod`, `Settings__ReminderLeadTime`, `Settings__ReservationTimeout`, `Settings__PollerInterval`, `PlatformOwner__Password`, `PaymentProviderSimulator__WebhookUrl` (the site's own URL + `/payment-provider/webhook`, per the Constraints), the three kod key settings of the Constraints (`GiftCardCode__ActiveKeyId`, `GiftCardCode__EncryptionKeys__<id>`, `GiftCardCode__HmacKey`) and `ASPNETCORE_FORWARDEDHEADERS_ENABLED`, from parameters, with `infra/main.bicepparam` reading each secret from an environment variable. Depends on TI01, TI02.
   - ASSUMPTION: Reklamationstid and påminnelsetid are required parameters without default and reservationstid defaults to 15 minutes, matching story S01's startup validation – a decision on the testers' N adds defaults to the parameters file.
-  - **Verify**: `tests/Presentkort.Tests/Drift/InfraInstallningarTests.cs#AppenStartarMedMallensInstallningar` – scenario S03, with the names taken from the template file rather than listed in the test; `cmd: bicep lint infra/main.bicep` – the secure-parameter and secret-output rules report nothing; `cmd: git grep -n -E "@secure\(\)" infra/main.bicep` – one hit per secret of SC03, and `inspect: infra/main.bicepparam` – each secret comes from `readEnvironmentVariable()` with no literal value.
+  - **Verify**: `tests/Presentkort.Tests/Operations/InfraSettingsTests.cs#AppStartsWithTemplateSettings` – scenario S03, with the names taken from the template file rather than listed in the test; `cmd: bicep lint infra/main.bicep` – the secure-parameter and secret-output rules report nothing; `cmd: git grep -n -E "@secure\(\)" infra/main.bicep` – one hit per secret of SC03, and `inspect: infra/main.bicepparam` – each secret comes from `readEnvironmentVariable()` with no literal value.
   - **SATISFIES**: S03, SC03
 
 - **TI04** The template creates the deploy identity, its federated credential for `repo:<owner>/<repo>:ref:refs/heads/main` from a parameter, the role assignment on the web app, and outputs of SC04. Depends on TI02.
@@ -124,3 +124,10 @@ ASSUMPTION: The template creates the deploy identity and its federated credentia
 - **TI06** `CLAUDE.md` Key Dev Commands list compiling and linting the template, linting the workflow, and `az deployment group create` with `infra/main.bicepparam`, naming the environment variables the parameters file reads and the outputs to copy into GitHub repository variables, and stating that the deployer needs Owner or User Access Administrator on the resource group (the template creates a role assignment) and that the deploy job must have no `environment:`, because the federated credential's subject matches `refs/heads/main`. Depends on TI03, TI04, TI05.
   - **Verify**: `cmd: git grep -n -E "bicep lint|actionlint|az deployment group create" CLAUDE.md` – each command appears in the Key Dev Commands section, with the environment variables listed beside the deploy command; `cmd: git grep -n -E "User Access Administrator" CLAUDE.md` – the role requirement is stated beside the deploy command, together with the no-`environment:` rule.
   - **SATISFIES**: SC06
+
+
+## Implementation Observations
+
+#### Notes
+
+- Code names translated to English per ADR-011 (plan sharedDecision "Namn i koden (ADR-011)") before execution; scope unchanged.
