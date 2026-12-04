@@ -44,10 +44,7 @@ public sealed class RecipientAccountTests(PostgresContainer postgres, BrowserFix
         Assert.Contains(e2e.App.Webhook.Calls, call => call.Status == HttpStatusCode.OK);
 
         await MoreShowsStatusAsync(page, "Öppnat");
-        await using (var scope = e2e.App.Services.CreateAsyncScope())
-        {
-            Assert.True(await scope.ServiceProvider.GetRequiredService<IAccounts>().MayPublishAsync(account, TestContext.Current.CancellationToken));
-        }
+        Assert.True(await MayPublishAsync(e2e, account));
 
         await page.GetByRole(AriaRole.Link, new() { Name = "Simulator: besked från betalleverantören" }).ClickAsync();
         var message = page.GetByTestId("message");
@@ -83,8 +80,7 @@ public sealed class RecipientAccountTests(PostgresContainer postgres, BrowserFix
         await Expect(page).ToHaveURLAsync(new Regex("/recipient-account$"));
 
         await MoreShowsStatusAsync(page, "Väntar");
-        await using var scope = e2e.App.Services.CreateAsyncScope();
-        Assert.False(await scope.ServiceProvider.GetRequiredService<IAccounts>().MayPublishAsync(account, TestContext.Current.CancellationToken));
+        Assert.False(await MayPublishAsync(e2e, account));
     }
 
     [Fact]
@@ -100,10 +96,7 @@ public sealed class RecipientAccountTests(PostgresContainer postgres, BrowserFix
         await Expect(page.GetByText("Betalleverantören nekade mottagarkontot.")).ToBeVisibleAsync(AfterMessage);
         await Expect(page.GetByRole(AriaRole.Button, new() { Name = "Ansök igen" })).ToBeVisibleAsync();
         await MoreShowsStatusAsync(page, "Nekat");
-        await using (var scope = e2e.App.Services.CreateAsyncScope())
-        {
-            Assert.False(await scope.ServiceProvider.GetRequiredService<IAccounts>().MayPublishAsync(account, TestContext.Current.CancellationToken));
-        }
+        Assert.False(await MayPublishAsync(e2e, account));
 
         await ToSimulatorAsync(page, "Ansök igen");
         await ChooseOutcomeAsync(page, "Öppnat");
@@ -152,5 +145,11 @@ public sealed class RecipientAccountTests(PostgresContainer postgres, BrowserFix
         await LoginSteps.IdentifyWithPreviousTestIdentityAsync(page, Name);
         await Expect(page).ToHaveURLAsync($"{e2e.Url}/recipient-account");
         await Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Skaffa ett mottagarkonto" })).ToBeVisibleAsync();
+    }
+
+    private static async Task<bool> MayPublishAsync(E2EApp e2e, Guid account)
+    {
+        await using var scope = e2e.App.Services.CreateAsyncScope();
+        return await scope.ServiceProvider.GetRequiredService<IAccounts>().MayPublishAsync(account, TestContext.Current.CancellationToken);
     }
 }
